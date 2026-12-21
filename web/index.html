@@ -3,418 +3,406 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Arcade</title>
+<title>Wishplay</title>
 <script src="/gamepad.js"></script>
 <style>
-  :root { --bg: #07090a; --panel: rgba(16, 20, 18, .78); --line: rgba(255, 255, 255, .09); --text: #e6e9e2;
-          --dim: #87918a; --accent: #ff8a00; --good: #8fe36b;
-          --head: "DIN Condensed", "Bahnschrift", "Oswald", "Arial Narrow", Impact, sans-serif;
-          --mono: "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  :root { --bg: #fbf7f2; --card: #ffffff; --text: #2b2a33; --soft: #6d6a78; --line: #ece6de;
+          --accent: #ff6a4d; --accent-soft: #ffe9e4; --teal: #12a594; --star: #ffb020;
+          --font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
-    font-family: var(--head); text-transform: uppercase; letter-spacing: .06em; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
+  button, input, textarea { font: inherit; color: inherit; }
+  .page { max-width: 1100px; margin: 0 auto; padding: 28px 28px 60px; }
 
-  /* ---------- Background: dark battlefield glow, grid, radar sweep, scanlines ---------- */
-  .bg { position: fixed; inset: 0; z-index: -1;
-    background: radial-gradient(ellipse at 72% 45%, #1d2721 0%, #0c100e 45%, var(--bg) 75%); }
-  .bg::before { content: ""; position: absolute; inset: 0; opacity: .5;
-    background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
-                      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
-    background-size: 48px 48px; }
-  .bg::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 2px, transparent 2px 4px); }
-  .radar { position: fixed; right: -14vh; bottom: -14vh; width: 70vh; height: 70vh; border-radius: 50%; z-index: -1;
-    border: 1px solid rgba(143,227,107,.12); opacity: .55;
-    background: repeating-radial-gradient(circle, transparent 0 9vh, rgba(143,227,107,.08) 9vh calc(9vh + 1px)); }
-  .radar::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
-    background: conic-gradient(from 0deg, rgba(143,227,107,.28), transparent 18%);
-    animation: spin 6s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
+  /* Top bar */
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 36px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 800; letter-spacing: -.02em;
+    background: none; border: 0; padding: 0; cursor: pointer; }
+  .logo i { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); display: inline-block; position: relative; }
+  .logo i::after { content: ""; position: absolute; left: 12px; top: 9px; border-left: 13px solid #fff;
+    border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+  .pill { font-size: 14px; color: var(--soft); background: var(--card); border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; }
+  .pill b { color: var(--teal); } .pill.warn b { color: var(--accent); }
 
-  /* ---------- Layout ---------- */
-  .app { height: 100%; display: grid; grid-template-rows: auto 1fr auto; padding: 4vh 5vw 3vh; gap: 3vh; }
-  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 2vw; }
-  .logo { font-size: 8vh; line-height: .85; font-weight: 800; letter-spacing: .04em; color: #f4f4ee;
-    text-shadow: 0 0 3vh rgba(255,138,0,.25); }
-  .logo span { color: var(--accent); }
-  .tagline { font: 1.6vh var(--mono); color: var(--dim); letter-spacing: .2em; margin-top: 1.2vh; }
-  .chips { display: flex; flex-direction: column; align-items: flex-end; gap: .8vh; font: 1.5vh var(--mono); letter-spacing: .15em; }
-  .chip { padding: .7vh 1.2vh; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--dim); }
-  .chip b { color: var(--good); } .chip.warn b { color: var(--accent); }
+  h1 { font-size: 40px; margin: 0 0 8px; letter-spacing: -.02em; }
+  h2 { font-size: 22px; margin: 36px 0 14px; }
+  p.lead { font-size: 18px; color: var(--soft); margin: 0 0 24px; }
 
-  main { display: grid; grid-template-columns: minmax(300px, 40vw) 1fr; gap: 4vw; min-height: 0; }
-  .title { font: 1.7vh var(--mono); color: var(--accent); letter-spacing: .3em; margin-bottom: 1.6vh; }
-  .title::before { content: "/// "; color: var(--dim); }
+  /* Everything you can pick has the class "nav" */
+  .nav { cursor: pointer; border: 2px solid transparent; transition: transform .08s, box-shadow .12s, background .12s; }
+  .nav:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; padding: 13px 22px;
+    border-radius: 999px; background: var(--card); box-shadow: 0 1px 0 var(--line), 0 0 0 1px var(--line) inset; }
+  .btn:hover { background: #f6f1ea; }
+  .btn.primary { background: var(--accent); color: #fff; box-shadow: none; }
+  .btn.primary:hover { background: #f25a3c; }
+  .btn.primary:focus { border-color: var(--text); }
+  .btn.big { font-size: 22px; padding: 18px 30px; }
+  .btn.on { background: var(--accent-soft); color: #c2412a; box-shadow: 0 0 0 1px #ffc9bd inset; }
+  .back { margin-bottom: 20px; }
 
-  /* Menu list */
-  ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: 100%; scrollbar-width: none; }
-  ul::-webkit-scrollbar { display: none; }
-  li { position: relative; display: flex; align-items: center; gap: 1.6vw; padding: 1.4vh 1.8vw 1.4vh 1.4vw;
-    margin-bottom: .6vh; cursor: pointer; border-left: .5vh solid transparent; transition: background .12s, color .12s; }
-  li .num { font: 1.5vh var(--mono); color: var(--dim); width: 3ch; }
-  li .label { font-size: 4.2vh; font-weight: 700; line-height: 1; }
-  li .sub { font: 1.4vh var(--mono); color: var(--dim); letter-spacing: .12em; margin-top: .7vh; text-transform: none; }
-  li .tag { margin-left: auto; font: 1.4vh var(--mono); padding: .4vh .8vh; border: 1px solid currentColor; color: var(--accent); }
-  li:hover { background: rgba(255,255,255,.04); }
-  li.on { border-left-color: #fff; color: #0b0b0b;
-    background: linear-gradient(90deg, var(--accent) 0%, rgba(255,138,0,.75) 55%, rgba(255,138,0,0) 100%); }
-  li.on .num, li.on .sub { color: rgba(0,0,0,.7); }
-  li.on .tag { color: #0b0b0b; }
-  li.on::after { content: "▶"; position: absolute; right: 1vw; font-size: 2vh; color: rgba(0,0,0,.6); }
-  li.back .label { font-size: 2.8vh; color: var(--dim); }
-  li.back.on .label { color: #0b0b0b; }
-  .empty { font: 1.8vh var(--mono); color: var(--dim); text-transform: none; letter-spacing: .05em; line-height: 1.7; padding: 1vh 1.4vw; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
+  .tile { text-align: left; background: var(--card); border-radius: 20px; padding: 22px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .tile:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+  .tile b { display: block; font-size: 21px; margin-bottom: 4px; }
+  .tile span { color: var(--soft); font-size: 15px; }
+  .tile .dot { width: 38px; height: 38px; border-radius: 12px; margin-bottom: 14px; display: flex; align-items: center;
+    justify-content: center; font-size: 20px; color: #fff; }
 
-  /* Right-hand briefing panel, with corner brackets */
-  .panel { position: relative; background: var(--panel); border: 1px solid var(--line); padding: 4vh 3vw;
-    backdrop-filter: blur(4px); min-height: 0; overflow: hidden; }
-  .panel::before, .panel::after { content: ""; position: absolute; width: 3vh; height: 3vh; border: .35vh solid var(--accent); }
-  .panel::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
-  .panel::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
-  .panel h2 { font-size: 6vh; margin: 0 0 2vh; line-height: .95; }
-  .panel p, .panel .text { font: 2vh/1.7 var(--mono); color: #b9c0b8; text-transform: none; letter-spacing: .03em; margin: 0 0 2vh; }
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5vh; margin: 3vh 0; }
-  .stat { border-top: 2px solid var(--accent); padding-top: 1vh; }
-  .stat div { font: 1.3vh var(--mono); color: var(--dim); letter-spacing: .2em; }
-  .stat b { display: block; font-size: 4.5vh; margin-top: .6vh; }
-  .mini { list-style: none; padding: 0; margin: 2vh 0 0; }
-  .mini li { cursor: default; font: 2vh var(--mono); padding: 1vh 0; border: 0; border-bottom: 1px solid var(--line); margin: 0; }
-  .mini li span { color: var(--accent); width: 3ch; }
-  .keys { display: grid; grid-template-columns: auto 1fr; gap: 1vh 2vw; font: 1.8vh var(--mono); text-transform: none; color: #b9c0b8; margin-top: 2vh; }
-  .keys b { color: var(--text); font-family: var(--head); letter-spacing: .1em; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .card { text-align: left; background: var(--card); border-radius: 16px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .card:hover { box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+  .card b { display: block; font-size: 18px; margin-bottom: 6px; }
+  .meta { color: var(--soft); font-size: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .stars { color: var(--star); font-weight: 700; }
+  .tag { background: #e3f6f3; color: var(--teal); border-radius: 999px; padding: 2px 9px; font-size: 13px; font-weight: 700; }
 
-  /* Forms: typing an idea, joining a room */
-  .form { grid-column: 1 / -1; max-width: 1100px; width: 100%; justify-self: center; align-self: center; }
-  textarea, input { width: 100%; font: 2.8vh/1.5 var(--mono); color: #fff; background: rgba(0,0,0,.55);
-    border: 1px solid var(--line); border-left: .6vh solid var(--accent); padding: 2.2vh 2vw; outline: none; resize: none; text-transform: none; }
-  textarea { height: 24vh; }
-  textarea:focus, input:focus { border-color: rgba(255,138,0,.6); box-shadow: 0 0 3vh rgba(255,138,0,.12); }
-  input.code { font-size: 9vh; letter-spacing: .5em; text-align: center; text-transform: uppercase; padding: 2vh; }
-  .row { display: flex; gap: 1.2vw; align-items: center; margin-top: 2.2vh; flex-wrap: wrap; }
-  .count { font: 1.5vh var(--mono); color: var(--dim); margin-left: auto; }
-  .btn { font: 700 2.6vh var(--head); letter-spacing: .12em; text-transform: uppercase; color: var(--text); background: rgba(0,0,0,.45);
-    border: 1px solid var(--line); padding: 1.6vh 2.4vw; cursor: pointer;
-    clip-path: polygon(1.2vh 0, 100% 0, 100% calc(100% - 1.2vh), calc(100% - 1.2vh) 100%, 0 100%, 0 1.2vh); }
-  .btn:hover { border-color: var(--accent); color: var(--accent); }
-  .btn.go { background: var(--accent); color: #0b0b0b; border-color: var(--accent); }
-  .btn.go:hover { filter: brightness(1.15); color: #0b0b0b; }
-  .btn.sel { border-color: var(--accent); color: var(--accent); background: rgba(255,138,0,.12); }
-  .error { font: 2vh var(--mono); color: #ff6b5a; text-transform: none; margin-top: 2vh; min-height: 3vh; }
+  .rows { display: flex; flex-direction: column; gap: 10px; }
+  .row { display: flex; align-items: center; gap: 16px; text-align: left; background: var(--card); border-radius: 16px;
+    padding: 14px 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); width: 100%; }
+  .row:hover { box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+  .row .rank { font-size: 20px; font-weight: 800; color: var(--soft); width: 32px; text-align: center; }
+  .row .rank.gold { color: var(--star); }
+  .row .name { flex: 1; } .row .name b { display: block; font-size: 18px; margin-bottom: 3px; }
+  .row .when { color: var(--soft); font-size: 15px; white-space: nowrap; }
+  .empty { background: var(--card); border-radius: 16px; padding: 28px; color: var(--soft); font-size: 17px; }
 
-  /* Building screen */
-  .busy { grid-column: 1 / -1; align-self: center; justify-self: center; width: min(1000px, 90vw); }
-  .busy h2 { font-size: 8vh; margin: 0; line-height: 1; }
-  .busy .idea { font: 2.2vh/1.6 var(--mono); color: #b9c0b8; text-transform: none; margin: 2vh 0 4vh; }
-  .bar { height: 1.4vh; background: rgba(255,255,255,.06); overflow: hidden; position: relative; }
-  .bar::after { content: ""; position: absolute; inset: 0; width: 40%;
-    background: repeating-linear-gradient(45deg, var(--accent) 0 1.2vh, #c46a00 1.2vh 2.4vh); animation: slide 1.6s ease-in-out infinite; }
-  @keyframes slide { from { left: -40%; } to { left: 100%; } }
-  .steps { list-style: none; padding: 0; margin: 3vh 0 0; font: 2vh var(--mono); }
-  .steps li { cursor: default; padding: .8vh 0; margin: 0; border: 0; color: var(--dim); }
-  .steps li.done { color: var(--good); } .steps li.now { color: var(--text); }
-  .clock { font: 2vh var(--mono); color: var(--accent); float: right; margin-top: 2vh; }
+  .box { background: var(--card); border-radius: 24px; padding: 28px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  textarea, input { width: 100%; border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; font-size: 20px;
+    background: #fffdfb; outline: none; resize: none; }
+  textarea { height: 150px; }
+  textarea:focus, input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  input.code { font-size: 48px; font-weight: 800; letter-spacing: .4em; text-align: center; text-transform: uppercase; max-width: 420px; display: block; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+  .hint { color: var(--soft); font-size: 15px; }
+  .error { color: #d4321b; margin-top: 12px; min-height: 22px; }
 
-  footer { display: flex; gap: 2.4vw; font: 1.5vh var(--mono); color: var(--dim); letter-spacing: .15em; flex-wrap: wrap; }
-  footer kbd { font: inherit; color: var(--text); border: 1px solid var(--line); padding: .3vh .8vh; margin-right: .6vh; background: rgba(0,0,0,.4); }
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0 24px; }
+  .stat { background: var(--card); border-radius: 14px; padding: 12px 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .stat small { display: block; color: var(--soft); font-size: 13px; } .stat b { font-size: 22px; }
+  .rate { display: flex; align-items: center; gap: 6px; margin-top: 28px; }
+  .rate .nav { background: none; font-size: 34px; color: #d9d6e0; padding: 0 4px; border-radius: 10px; line-height: 1.1; }
+  .rate .nav.on { color: var(--star); }
 
-  @media (max-width: 800px), (max-aspect-ratio: 1/1) {   /* phones: list on top, briefing below */
-    html, body { overflow: auto; } .app { height: auto; min-height: 100%; grid-template-rows: auto auto auto; }
-    main { grid-template-columns: 1fr; grid-template-rows: auto auto; }
-    ul { max-height: none; } .panel { overflow: visible; min-height: auto; } .panel h2 { font-size: 4.5vh; }
-    li .label { font-size: 3.2vh; } .logo { font-size: 6vh; } .radar, footer, .chips { display: none; }
-    textarea { height: 18vh; }
+  .loading { text-align: center; padding-top: 60px; }
+  .bar { height: 12px; background: var(--line); border-radius: 999px; overflow: hidden; max-width: 520px; margin: 28px auto 14px; }
+  .bar div { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .5s; }
+
+  .keys-help { position: fixed; bottom: 14px; left: 0; right: 0; text-align: center; color: var(--soft); font-size: 14px; }
+  kbd { font: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; }
+
+  @media (max-width: 720px) {
+    h1 { font-size: 30px; } .tiles { grid-template-columns: 1fr; } .keys-help { display: none; }
+    .row .when { display: none; } input.code { font-size: 36px; }
   }
 </style>
 </head>
 <body>
-<div class="bg"></div><div class="radar"></div>
-<div class="app">
-  <header>
-    <div>
-      <div class="logo">AI<span>/</span>ARCADE</div>
-      <div class="tagline">// DESCRIBE ANY GAME — THE AI BUILDS IT — PLAY IT IN A MINUTE</div>
-    </div>
-    <div class="chips" id="chips"></div>
-  </header>
+<div class="page">
+  <div class="top">
+    <button class="logo nav" id="logo"><i></i><span>Wishplay</span></button>
+    <span class="pill" id="status"></span>
+  </div>
   <main id="main"></main>
-  <footer id="hints"></footer>
 </div>
+<div class="keys-help"><kbd>↑ ↓ ← →</kbd> move &nbsp; <kbd>Space</kbd> pick &nbsp; <kbd>Esc</kbd> back &nbsp;·&nbsp; mouse and controllers work too</div>
 
 <script>
 // ---------------------------------------------------------------------------
-// The menu. Every list screen is: a list on the left + a "briefing" panel on the right.
-// Arrow keys / joystick / controller AND mouse all work.
+// The menu. Anything you can pick has the class "nav": the mouse clicks it,
+// and arrow keys / joystick / controller move between them (Space or Enter picks).
 // ---------------------------------------------------------------------------
-const main = document.getElementById("main"), hints = document.getElementById("hints");
+const NAME = "Wishplay";
+const main = document.getElementById("main");
 let status = { mode: "claude", max_idea: 1000, public_url: "" };
-let items = [], choice = 0, back = null, mode = "list", panelFor = () => "";
+let back = null, acts = [], busy = false;
 
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const post = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+const $ = (id) => document.getElementById(id);
 
-// Games made on this device, newest first (kept in the browser)
-const myIds = () => JSON.parse(localStorage.getItem("myGames") || "[]");
-const addMine = (id) => localStorage.setItem("myGames", JSON.stringify([id, ...myIds().filter((x) => x !== id)].slice(0, 60)));
+// act(fn) gives a button something to do when it is picked (each button gets its own number)
+const act = (fn) => `data-a="${acts.push(fn) - 1}"`;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-a]");
+  if (b && !busy) acts[b.dataset.a]();
+});
 
-function setHints(list) {
-  hints.innerHTML = list.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join("");
+function show(html, onBack, focus) {
+  back = onBack; busy = false;
+  main.innerHTML = (onBack ? `<button class="btn nav back" ${act(onBack)}>← Back</button>` : "") + html;
+  const first = (focus && main.querySelector(focus)) || main.querySelector(".nav:not(.back)") || main.querySelector(".nav");
+  if (first) first.focus();
+  window.scrollTo(0, 0);
 }
 
-function setChips() {
-  const ok = status.mode !== "mock";
-  document.getElementById("chips").innerHTML =
-    `<div class="chip ${ok ? "" : "warn"}"><b>●</b> ${ok ? "AI ONLINE" : "BACKUP MODE · NO API KEY"}</div>` +
-    (status.public_url ? `<div class="chip">FRIENDS JOIN AT <b>${esc(status.public_url.replace("https://", ""))}</b></div>` : "");
+// ---------- Saved in this browser ----------
+const recentList = () => JSON.parse(localStorage.getItem("recentGames") || "[]");
+const myRating = (id) => Number(localStorage.getItem("rated:" + id)) || 0;
+function voterId() {
+  let v = localStorage.getItem("voter");
+  if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("voter", v); }
+  return v;
 }
 
-// ---------- List screens ----------
-function listScreen(title, list, panel, onBack) {
-  mode = "list"; items = list; choice = 0; back = onBack; panelFor = panel;
-  main.innerHTML = `<section style="min-height:0;display:flex;flex-direction:column">
-      <div class="title">${esc(title)}</div><ul id="list"></ul></section>
-    <section class="panel" id="panel"></section>`;
-  const ul = document.getElementById("list");
-  if (!list.length) ul.innerHTML = `<div class="empty">Nothing here yet.</div>`;
-  list.forEach((it, i) => {
-    const li = document.createElement("li");
-    if (it.back) li.className = "back";
-    li.innerHTML = `<span class="num">${it.back ? "◀" : String(i + 1).padStart(2, "0")}</span>
-      <div><div class="label">${esc(it.label)}</div>${it.sub ? `<div class="sub">${esc(it.sub)}</div>` : ""}</div>
-      ${it.tag ? `<span class="tag">${esc(it.tag)}</span>` : ""}`;
-    li.onmouseenter = () => select(i);
-    li.onclick = () => { select(i); activate(); };
-    ul.appendChild(li);
-  });
-  setHints([["↑ ↓", "MOVE"], ["SPACE / ENTER / CLICK", "SELECT"], ...(onBack ? [["ESC", "BACK"]] : []), ["CONTROLLER", "A = SELECT · VIEW = BACK"]]);
-  select(0);
+// "Just now", "12 min ago", "Today, 3:42 PM", "Yesterday, 9:10 AM", "Monday, 4:05 PM", "Dec 14, 2026"
+function when(t) {
+  const d = new Date(t), now = new Date(), mins = Math.round((now - d) / 60000);
+  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const dayStart = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((dayStart(now) - dayStart(d)) / 86400000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins} min ago`;
+  if (days === 0) return `Today, ${time}`;
+  if (days === 1) return `Yesterday, ${time}`;
+  if (days < 7) return `${d.toLocaleDateString([], { weekday: "long" })}, ${time}`;
+  return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
 }
 
-function select(i) {
-  if (!items.length) { document.getElementById("panel").innerHTML = panelFor(null); return; }
-  choice = (i + items.length) % items.length;
-  document.querySelectorAll("#list li").forEach((li, n) => li.classList.toggle("on", n === choice));
-  const on = document.querySelectorAll("#list li")[choice];
-  if (on) on.scrollIntoView({ block: "nearest" });
-  document.getElementById("panel").innerHTML = panelFor(items[choice]);
-}
-
-function activate() { if (items[choice]) items[choice].go(); }
-
-const BACK = (fn) => ({ label: "Back", back: true, go: fn, info: "" });
+const starsText = (g) => g.rating ? `<span class="stars">★ ${g.rating}</span> (${g.votes})` : "No ratings yet";
+const playsText = (g) => `${g.plays} play${g.plays === 1 ? "" : "s"}`;
+const tag = (g) => g.players === 2 ? `<span class="tag">2 players</span>` : "";
 
 // ---------- Home ----------
-let topCache = [];
-function home() {
-  listScreen("Main menu", [
-    { label: "Create game", sub: "Describe it. The AI builds it.", info: "create",
-      go: () => createScreen() },
-    { label: "Top games", sub: "The best games players saved", info: "top", go: () => gameList("top") },
-    { label: "My games", sub: "Play or change the games you made", info: "mine", go: () => gameList("mine") },
-    { label: "Join online game", sub: "Got a 4-letter code from a friend?", info: "join", go: () => joinScreen() },
-  ], homePanel, null);
-  fetch("/games/top").then((r) => r.json()).then((g) => { topCache = g; select(choice); }).catch(() => {});
-}
-
-function homePanel(it) {
-  const k = it && it.info;
-  if (k === "create") return `<div class="title">Briefing</div><h2>Build any game</h2>
-    <p>Type your idea in your own words — a penguin on a skateboard, a space race, a 2-player tank battle. In about a minute the AI writes the whole game and it starts.</p>
-    <p>Choose <b>2 players</b> to play with a friend on the same screen, or online from anywhere in the world.</p>`;
-  if (k === "top") return `<div class="title">Leaderboard</div><h2>Top games</h2>
-    <p>When a game ends, press <b>T</b> (or click ★ Save) to add it here for everyone.</p>
-    <ul class="mini">${topCache.slice(0, 5).map((g, i) => `<li><span>${i + 1}</span>${esc(g.title)} &nbsp;·&nbsp; ${g.plays} plays</li>`).join("") || "<li>No saved games yet — be the first!</li>"}</ul>`;
-  if (k === "mine") return `<div class="title">Your arsenal</div><h2>My games</h2>
-    <p>${myIds().length} game${myIds().length === 1 ? "" : "s"} made on this device. Pick one to play it again, change it ("add a boss", "make it harder"), or host it online.</p>`;
-  if (k === "join") return `<div class="title">Multiplayer</div><h2>Join a friend</h2>
-    <p>Your friend picks a 2-player game and chooses <b>Host online match</b>. They get a 4-letter code — type it here and you're in, from any device, anywhere.</p>`;
-  return "";
-}
-
-// ---------- Game lists ----------
-async function gameList(which) {
-  listScreen(which === "top" ? "Top games" : "My games", [], () => `<p class="text">Loading…</p>`, home);
-  let games = [];
+async function home() {
+  show(`<h1>What do you want to play?</h1>
+    <p class="lead">Describe any game in your own words. It's ready in about a minute.</p>
+    <button class="btn primary big nav" ${act(create)}>＋ Make a new game</button>
+    <div class="tiles">
+      <button class="tile nav" ${act(topGames)}><div class="dot" style="background:#ffb020">★</div><b>Top games</b><span>Saved by players, most played first</span></button>
+      <button class="tile nav" ${act(recent)}><div class="dot" style="background:#12a594">↺</div><b>Recent games</b><span>${recentList().length} game${recentList().length === 1 ? "" : "s"} you played</span></button>
+      <button class="tile nav" ${act(joinLobby)}><div class="dot" style="background:#6c63ff">⇄</div><b>Join lobby</b><span>Play with a friend's code</span></button>
+    </div>
+    <div id="popular"></div>`, null);
   try {
-    games = await fetch(which === "top" ? "/games/top" : "/games?ids=" + myIds().join(",")).then((r) => r.json());
+    const top = await fetch("/games/top").then((r) => r.json());
+    if (top.length && $("popular")) {
+      $("popular").innerHTML = `<h2>Popular right now</h2><div class="cards">${top.slice(0, 6).map((g) =>
+        `<button class="card nav" ${act(() => gamePage(g.id, home))}><b>${esc(g.title)}</b>
+          <div class="meta">${starsText(g)} · ${playsText(g)} ${tag(g)}</div></button>`).join("")}</div>`;
+    }
   } catch (e) {}
-  const list = games.map((g) => ({
-    label: g.title, game: g, tag: g.players === 2 ? "2P" : "",
-    sub: `${g.best != null ? "Best " + Math.round(g.best) + " · " : ""}${g.plays} play${g.plays === 1 ? "" : "s"}${g.top ? " · ★ Top game" : ""}`,
-    go: () => gameScreen(g, () => gameList(which)),
-  }));
-  list.push(BACK(home));
-  listScreen(which === "top" ? "Top games" : "My games", list, (it) => it && it.game ? gamePanel(it.game) :
-    `<div class="title">${which === "top" ? "Leaderboard" : "Your arsenal"}</div><h2>${games.length ? "Pick a game" : "Nothing here yet"}</h2>
-     <p>${which === "top" ? "Save a game after you play it (press T) to put it here." : "Games you create on this device show up here."}</p>`, home);
 }
 
-function gamePanel(g) {
-  return `<div class="title">${g.players === 2 ? "2 players · same screen or online" : "1 player"}</div><h2>${esc(g.title)}</h2>
-    <div class="stats"><div class="stat"><div>BEST</div><b>${g.best != null ? Math.round(g.best) : "—"}</b></div>
-      <div class="stat"><div>PLAYS</div><b>${g.plays}</b></div><div class="stat"><div>STATUS</div><b>${g.top ? "★ TOP" : "NEW"}</b></div></div>
-    <div class="keys"><b>PLAYER 1</b><span>Arrow keys · Space = A · Enter = B · or controller 1</span>
-      ${g.players === 2 ? "<b>PLAYER 2</b><span>W A S D · F = A · G = B · or controller 2</span>" : ""}
-      <b>IN GAME</b><span>T = save to Top Games · Esc = menu</span></div>`;
+// ---------- Top games: most played first ----------
+async function topGames() {
+  show(`<h1>Top games</h1><p class="lead">Games players saved. Most played first.</p><div class="rows" id="list"><div class="empty">Loading…</div></div>`, home);
+  const games = await fetch("/games/top").then((r) => r.json()).catch(() => []);
+  $("list").innerHTML = games.length ? games.map((g, i) => `
+    <button class="row nav" ${act(() => gamePage(g.id, topGames))}>
+      <span class="rank ${i < 3 ? "gold" : ""}">${i + 1}</span>
+      <span class="name"><b>${esc(g.title)}</b><span class="meta">${starsText(g)} · ${playsText(g)} ${tag(g)}</span></span>
+    </button>`).join("")
+    : `<div class="empty">No saved games yet. Play a game and press <b>Save</b> when it ends to put it here.</div>`;
+  main.querySelector(".row")?.focus();
 }
 
-// ---------- One game: play / host / change ----------
-function gameScreen(g, onBack) {
-  const list = [];
-  if (g.players === 2) {
-    list.push({ label: "Play — same screen", sub: "2 players on this keyboard / 2 controllers", go: () => (location.href = "/play/" + g.id) });
-    list.push({ label: "Host online match", sub: "Get a code. A friend anywhere joins as player 2", go: () => host(g) });
-  } else {
-    list.push({ label: "Play", sub: "Start the game", go: () => (location.href = "/play/" + g.id) });
-  }
-  list.push({ label: "Change this game", sub: "\"Add a boss\", \"make it harder\"…", go: () => remixScreen(g, () => gameScreen(g, onBack)) });
-  list.push(BACK(onBack));
-  listScreen(g.title, list, () => gamePanel(g), onBack);
-}
-
-async function host(g) {
+// ---------- Recent games: newest first, with the date ----------
+async function recent() {
+  show(`<h1>Recent games</h1><p class="lead">Games you played on this device.</p><div class="rows" id="list"></div>`, home);
+  const list = recentList();
+  let live = {};
   try {
-    const d = await post("/room", { id: g.id });
-    location.href = `/play/${g.id}?room=${d.code}&host=1`;
-  } catch (e) { notice("Couldn't create an online room. Is the arcade still running?", null); }
+    const games = await fetch("/games?ids=" + list.map((g) => g.id).join(",")).then((r) => r.json());
+    games.forEach((g) => (live[g.id] = g));
+  } catch (e) {}
+  const rows = list.filter((g) => live[g.id]);   // skip games that were deleted
+  $("list").innerHTML = rows.length ? rows.map((r) => {
+    const g = live[r.id];
+    return `<button class="row nav" ${act(() => gamePage(g.id, recent))}>
+      <span class="name"><b>${esc(g.title)}</b><span class="meta">${starsText(g)} · ${playsText(g)} ${tag(g)}</span></span>
+      <span class="when">${when(r.at)}</span></button>`;
+  }).join("") : `<div class="empty">Nothing yet. Games you play show up here, and stay here even after you close the page.</div>`;
+  main.querySelector(".row")?.focus();
+}
+
+// ---------- One game ----------
+async function gamePage(id, onBack) {
+  let g;
+  try { g = (await fetch("/games?ids=" + id).then((r) => r.json()))[0]; } catch (e) {}
+  if (!g) return notice("That game isn't here anymore.", null);
+  const mine = myRating(id);
+  show(`<h1>${esc(g.title)}</h1>
+    <div class="stats">
+      <div class="stat"><small>Players</small><b>${g.players}</b></div>
+      <div class="stat"><small>Plays</small><b>${g.plays}</b></div>
+      <div class="stat" id="rating"><small>Rating</small><b>${g.rating ? "★ " + g.rating : "—"}</b> <small>${g.votes} vote${g.votes === 1 ? "" : "s"}</small></div>
+      <div class="stat"><small>Best score</small><b>${g.best != null ? Math.round(g.best) : "—"}</b></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary big nav" ${act(() => play(g))}>▶ Play</button>
+      <button class="btn nav" ${act(() => changeGame(g, () => gamePage(id, onBack)))}>✎ Change this game</button>
+      ${g.top ? "" : `<button class="btn nav" id="save" ${act(() => saveGame(g))}>★ Save to Top games</button>`}
+    </div>
+    ${g.players === 2 ? `<p class="hint" style="margin-top:14px">2 players: you get a lobby code to send a friend. Player 2 can also play on this keyboard with W A S D.</p>` : ""}
+    <div class="rate"><span style="font-weight:700;margin-right:8px">Rate it:</span>
+      ${[1, 2, 3, 4, 5].map((n) => `<button class="nav star ${n <= mine ? "on" : ""}" ${act(() => rateGame(g, n))}>★</button>`).join("")}
+      <span class="hint" id="rated" style="margin-left:8px">${mine ? "You gave it " + mine : ""}</span></div>`, onBack);
+}
+
+async function play(g) {
+  if (g.players !== 2) return (location.href = "/play/" + g.id);
+  try { location.href = (await post("/room", { id: g.id })).play; }
+  catch (e) { notice("Couldn't make a lobby. Is the arcade still running?", null); }
+}
+
+function saveGame(g) {
+  post("/publish", { id: g.id }).catch(() => {});
+  const b = $("save");
+  if (b) { b.textContent = "✓ In Top games"; b.disabled = true; }
+}
+
+async function rateGame(g, n) {
+  localStorage.setItem("rated:" + g.id, n);
+  document.querySelectorAll(".star").forEach((s, i) => s.classList.toggle("on", i < n));
+  $("rated").textContent = "You gave it " + n;
+  try {
+    const r = await post("/rate", { id: g.id, stars: n, voter: voterId() });
+    if ($("rating")) $("rating").innerHTML = `<small>Rating</small><b>★ ${r.rating}</b> <small>${r.votes} vote${r.votes === 1 ? "" : "s"}</small>`;
+  } catch (e) {}
 }
 
 // ---------- Typing screens ----------
 let players = 1;
-function formScreen(html, onBack) {
-  mode = "form"; back = onBack;
-  main.innerHTML = `<section class="form">${html}</section>`;
-  setHints([["ENTER", "BUILD"], ["TAB", "1 OR 2 PLAYERS"], ["ESC", "BACK"], ["MOUSE", "CLICK BUTTONS"]]);
-}
-
-function createScreen() {
+function create() {
   players = 1;
-  formScreen(`<div class="title">New game</div>
-    <div class="panel" style="padding:4vh 3vw"><h2>Describe your game</h2>
+  show(`<h1>Make a new game</h1>
+    <div class="box">
       <textarea id="box" maxlength="${status.max_idea}" placeholder="e.g. a penguin on a skateboard dodging snowballs, and every 10 seconds it gets faster"></textarea>
-      <div class="row">
-        <span class="btn" id="p1">1 player</span><span class="btn" id="p2">2 players</span>
-        <span class="count" id="count">0 / ${status.max_idea}</span>
+      <div class="actions">
+        <button class="btn nav" id="p1" ${act(() => setPlayers(1))}>1 player</button>
+        <button class="btn nav" id="p2" ${act(() => setPlayers(2))}>2 players</button>
+        <span class="hint" id="phint"></span>
       </div>
-      <div class="row"><span class="btn" id="cancel">◀ Back</span><span class="btn go" id="build">Build game ▶</span></div>
-      <div class="error" id="err"></div></div>`, home);
-  const $ = (id) => document.getElementById(id);
-  const box = $("box"), p1 = $("p1"), p2 = $("p2");
-  const showPlayers = () => { p1.classList.toggle("sel", players === 1); p2.classList.toggle("sel", players === 2); box.focus(); };
-  p1.onclick = () => { players = 1; showPlayers(); };
-  p2.onclick = () => { players = 2; showPlayers(); };
-  box.oninput = () => ($("count").textContent = `${box.value.length} / ${status.max_idea}`);
-  $("cancel").onclick = home;
-  $("build").onclick = submitForm;
-  showPlayers();
-}
-
-function remixScreen(g, onBack) {
-  formScreen(`<div class="title">Change ${esc(g.title)}</div>
-    <div class="panel" style="padding:4vh 3vw"><h2>What should change?</h2>
-      <textarea id="box" maxlength="1000" placeholder="e.g. add a boss at the end, make it harder, make the player a cat"></textarea>
-      <div class="row"><span class="btn" id="cancel">◀ Back</span><span class="btn go" id="build">Change it ▶</span></div>
+      <div class="actions"><button class="btn primary big nav" ${act(submitIdea)}>Make it ▶</button>
+        <span class="hint">Enter = make it</span></div>
       <div class="error" id="err"></div>
-      <p>The old version stays saved. The changed one is a new game in My games.</p></div>`, onBack);
-  formScreen.game = g;
-  document.getElementById("cancel").onclick = onBack;
-  document.getElementById("build").onclick = submitForm;
-  setTimeout(() => document.getElementById("box")?.focus(), 0);
+    </div>`, home, "#box");
+  setPlayers(1);
+  $("box").focus();
 }
 
-function joinScreen() {
-  formScreen(`<div class="title">Join online game</div>
-    <div class="panel" style="padding:4vh 3vw;max-width:800px;margin:auto"><h2>Enter the code</h2>
+function setPlayers(n) {
+  players = n;
+  $("p1").classList.toggle("on", n === 1);
+  $("p2").classList.toggle("on", n === 2);
+  $("phint").textContent = n === 2 ? "You'll get a lobby code so a friend can join from anywhere" : "";
+}
+
+function submitIdea() {
+  const text = $("box").value.trim();
+  if (!text) { $("err").textContent = "Type your idea first."; return $("box").focus(); }
+  build("/generate", { idea: text, players }, text);
+}
+
+function changeGame(g, onBack) {
+  show(`<h1>Change ${esc(g.title)}</h1>
+    <div class="box">
+      <textarea id="box" maxlength="1000" placeholder="e.g. add a boss at the end, make it harder, make the player a cat"></textarea>
+      <div class="actions"><button class="btn primary big nav" ${act(() => {
+        const text = $("box").value.trim();
+        if (!text) { $("err").textContent = "Type what should change."; return; }
+        build("/remix", { id: g.id, change: text }, "Change: " + text);
+      })}>Change it ▶</button><span class="hint">The old version stays. The new one gets its own name.</span></div>
+      <div class="error" id="err"></div>
+    </div>`, onBack, "#box");
+}
+
+function joinLobby() {
+  show(`<h1>Join lobby</h1><p class="lead">Type the 4-letter code your friend sees on their screen.</p>
+    <div class="box">
       <input class="code" id="code" maxlength="4" autocomplete="off" spellcheck="false" placeholder="ABCD">
-      <div class="row"><span class="btn" id="cancel">◀ Back</span><span class="btn go" id="build">Join ▶</span></div>
-      <div class="error" id="err"></div></div>`, home);
-  setHints([["ENTER", "JOIN"], ["ESC", "BACK"]]);
-  document.getElementById("cancel").onclick = home;
-  document.getElementById("build").onclick = join;
-  setTimeout(() => document.getElementById("code")?.focus(), 0);
+      <div class="actions"><button class="btn primary big nav" ${act(join)}>Join ▶</button></div>
+      <div class="error" id="err"></div>
+    </div>`, home, "#code");
 }
 
 async function join() {
-  const err = document.getElementById("err");
-  const c = document.getElementById("code").value.trim().toUpperCase();
-  if (c.length !== 4) { err.textContent = "The code has 4 letters."; return; }
+  const c = $("code").value.trim().toUpperCase();
+  if (c.length !== 4) { $("err").textContent = "The code has 4 letters."; return; }
   try {
     const r = await fetch("/room/" + c);
     const d = await r.json();
-    if (!r.ok) { err.textContent = d.error; return; }
+    if (!r.ok) { $("err").textContent = d.error; return; }
     location.href = `/play/${d.game}?room=${c}`;
-  } catch (e) { err.textContent = "Couldn't reach the arcade. Check your internet."; }
-}
-
-function submitForm() {
-  if (document.getElementById("code")) return join();
-  const text = document.getElementById("box").value.trim();
-  if (!text) { document.getElementById("err").textContent = "Type something first."; return; }
-  if (back === home) send("/generate", { idea: text, players }, text);
-  else send("/remix", { id: formScreen.game.id, change: text }, "Change: " + text);
+  } catch (e) { $("err").textContent = "Couldn't reach the arcade. Check your internet."; }
 }
 
 // ---------- Building ----------
-const STEPS = [[0, "Sending your idea to the AI"], [4, "Designing the game"], [15, "Writing the code"],
-               [45, "Adding the finishing touches"], [75, "Checking it works"]];
-async function send(path, body, label) {
-  mode = "busy";
+async function build(path, body, label) {
+  show(`<div class="loading"><h1>Making your game…</h1><p class="lead">"${esc(label)}"</p>
+    <div class="bar"><div id="fill"></div></div><p class="hint" id="clock">Usually 30 to 90 seconds</p></div>`, null);
+  busy = true;
   const t0 = Date.now();
-  main.innerHTML = `<section class="busy"><div class="title">Building — usually 30 to 90 seconds</div>
-    <h2>Building your game</h2><div class="idea">"${esc(label)}"</div>
-    <div class="bar"></div><span class="clock" id="clock">00:00</span><ul class="steps" id="steps"></ul></section>`;
-  setHints([["TIP", "WHEN A GAME ENDS, PRESS T TO SAVE IT TO TOP GAMES"]]);
   const tick = setInterval(() => {
-    const s = Math.floor((Date.now() - t0) / 1000);
-    const el = document.getElementById("clock");
-    if (!el) return clearInterval(tick);
-    el.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-    const now = STEPS.filter(([t]) => s >= t).length - 1;
-    document.getElementById("steps").innerHTML = STEPS.map(([, t], i) =>
-      `<li class="${i < now ? "done" : i === now ? "now" : ""}">${i < now ? "✓" : i === now ? "▶" : "·"} ${t}</li>`).join("");
-  }, 250);
+    const s = (Date.now() - t0) / 1000;
+    if (!$("fill")) return clearInterval(tick);
+    $("fill").style.width = Math.min(95, 100 * (1 - Math.exp(-s / 40))) + "%";   // never quite full until it's done
+    $("clock").textContent = `${Math.floor(s)} seconds · usually 30 to 90`;
+  }, 500);
   try {
     const d = await post(path, body);
     clearInterval(tick);
-    if (d.id) addMine(d.id);
     if (d.notice) notice(d.notice, d.play);
     else location.href = d.play;
   } catch (e) {
     clearInterval(tick);
-    notice("Lost connection to the arcade while building.", "/play/fallback");
+    notice("Lost connection while making the game.", "/play/fallback");
   }
 }
 
 // Tell the player why they aren't getting a new game, instead of silently loading another one
-function notice(why, play) {
-  const list = [];
-  if (play) list.push({ label: play.includes("fallback") ? "Play Star Dodge" : "Play the last version", go: () => (location.href = play) });
-  list.push({ label: "Back to menu", go: home });
-  listScreen("Mission update", list, () => `<div class="title">The AI couldn't do that</div><h2>Not this time</h2>
-    <p>${esc(why)}</p>`, home);
+function notice(why, playUrl) {
+  show(`<h1>That didn't work this time</h1><div class="box"><p class="lead" style="margin:0">${esc(why)}</p>
+    <div class="actions">
+      ${playUrl ? `<button class="btn primary nav" ${act(() => (location.href = playUrl))}>${playUrl.includes("fallback") ? "Play Star Dodge instead" : "Play the last version"}</button>` : ""}
+      <button class="btn nav" ${act(home)}>Back to the menu</button></div></div>`, null);
 }
 
-// ---------- Keyboard / joystick / controller ----------
-window.addEventListener("keydown", (e) => {
-  if (mode === "busy") return;
-  if (mode === "form") {
-    if (e.key === "Escape") { e.preventDefault(); back(); }
-    else if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!e.repeat) submitForm(); }
-    else if (e.key === "Tab" && document.getElementById("p1")) {
-      e.preventDefault(); document.getElementById(players === 1 ? "p2" : "p1").click();
-    }
-    return; // every other key types into the box
+// ---------- Keyboard / joystick / controller: move between "nav" things ----------
+function moveFocus(dx, dy) {
+  const items = [...document.querySelectorAll(".nav")].filter((el) => el.offsetParent && !el.disabled);
+  const cur = document.activeElement;
+  if (!items.includes(cur)) return items[0]?.focus();
+  const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best = null, bestScore = Infinity;
+  for (const el of items) {
+    if (el === cur) continue;
+    const b = el.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;
+    const along = (bx - ax) * dx + (by - ay) * dy;               // how far in the direction we want
+    const across = Math.abs((bx - ax) * dy) + Math.abs((by - ay) * dx);   // how far off to the side
+    if (along <= 1) continue;
+    const score = along + across * 2;
+    if (score < bestScore) { bestScore = score; best = el; }
   }
-  if (e.repeat && (e.key === " " || e.key === "Enter")) return;   // ignore a key still held from the last screen
-  if (e.key === "ArrowDown") select(choice + 1);
-  else if (e.key === "ArrowUp") select(choice - 1);
-  else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") activate();
-  else if ((e.key === "Escape" || e.key === "ArrowLeft" || e.key === "Backspace") && back) back();
-  else return;
-  e.preventDefault();
+  if (best) { best.focus(); best.scrollIntoView({ block: "nearest" }); }
+}
+
+window.addEventListener("keydown", (e) => {
+  if (busy) return;
+  const typing = ["TEXTAREA", "INPUT"].includes(document.activeElement.tagName);
+  if (e.key === "Escape") { e.preventDefault(); if (back) back(); return; }
+  if (typing) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); main.querySelector(".btn.primary")?.click(); }
+    if (e.key === "ArrowDown" && document.activeElement.tagName === "INPUT") { e.preventDefault(); moveFocus(0, 1); }
+    return;   // every other key types into the box
+  }
+  const dir = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+  if (dir) { e.preventDefault(); moveFocus(...dir); }
+  else if ((e.key === " " || e.key === "Enter") && !e.repeat) {
+    e.preventDefault();   // our own click, so controllers and the joystick work too
+    document.activeElement?.closest?.(".nav")?.click();
+  }
 });
 
-fetch("/status").then((r) => r.json()).then((d) => { status = d; setChips(); }).catch(setChips);
-setChips();
+$("logo").onclick = () => !busy && home();
+fetch("/status").then((r) => r.json()).then((d) => {
+  status = d;
+  const ok = d.mode !== "mock";
+  $("status").className = "pill" + (ok ? "" : " warn");
+  $("status").innerHTML = (ok ? "<b>●</b> Ready" : "<b>●</b> No AI key: backup game only") +
+    (d.public_url ? ` · friends join at <b>${esc(d.public_url.replace("https://", ""))}</b>` : "");
+}).catch(() => {});
 home();
 </script>
 </body>

@@ -1,4 +1,4 @@
-# AI Arcade Generator — project context
+# Wishplay (AI Arcade Generator) — project context
 
 Aqeel is building this with a student he mentors. A Raspberry Pi arcade box: the player types a game idea,
 an AI writes a one-file HTML5 canvas game, and the box (or any browser, online too) plays it full screen.
@@ -8,7 +8,7 @@ Explain things simply, no jargon. Push back on decisions that look wrong.
 - `server.py`: Python standard library only (no pip installs, on purpose). Serves http://localhost:8000.
   - Every game is `games/<id>.html` + `games/<id>.json` (title, idea, players, prompt, plays, best, top, fix_tries).
     Old `game_*.html` files are imported once as Top Games (`import_old_games`).
-  - POST `/generate {idea, players}`, `/remix {id, change}` (makes a NEW id, old stays), `/repair {id, error}`,
+  - POST `/generate {idea, players}`, `/rate {id, stars, voter}`, `/remix {id, change}` (makes a NEW id, old stays), `/repair {id, error}`,
     `/publish {id}` (Top Games), `/score {id, score}`, `/room {id}` (online room code).
     GET `/play/<id>` (`?check=1` = watchdog on; `?room=X&host=1` host; `?room=X` guest), `/games/top`,
     `/games?ids=a,b`, `/room/<CODE>`, `/status`, `/ws` (WebSocket, hand-written in `WebSocket` class).
@@ -18,10 +18,18 @@ Explain things simply, no jargon. Push back on decisions that look wrong.
     relays; the guest draws `arcade.state` and sends its keys, which become `arcade.keys(2)` on the host.
   - Limits: `GAMES_PER_HOUR_EACH` per player (CF-Connecting-IP), `GAMES_PER_DAY_TOTAL`; `AI_AT_ONCE` semaphore.
   - `quick_check()` also rejects WebSocket/XMLHttpRequest, and 2P games without `arcade.sendState`.
-- `web/index.html`: menu, military-shooter style. Create game (1/2 players) / Top games / My games
-  (ids in localStorage) / Join online game. Mouse + keys + controllers. Quick pick was removed.
-- `web/arcade.js`: injected into every game: keys API, game over toast + save (T), MENU/SAVE buttons, room bar,
-  online connection, touch d-pad + A/B on phones.
+- `web/index.html`: menu, named **Wishplay** (the student asked for a new name; `NAME` + `<title>` + logo text).
+  Simple light theme (cream background, coral accent, rounded). Home: Make a new game / Top games / Recent games /
+  Join lobby + "Popular right now". Every pickable thing has class `nav`; arrows do spatial focus movement,
+  Space/Enter clicks, Esc = back; mouse works. Recent games = localStorage `recentGames` [{id,title,players,at}],
+  written by arcade.js on each game load; dates shown relative ("Today, 3:42 PM", "Yesterday"...).
+  The student disliked the earlier dark military (Call of Duty-like) theme: keep it simple and friendly.
+- `web/arcade.js`: injected into every game: keys API, records Recent games, game-over card (save to Top games with T,
+  rate 1-5 stars with keys 1-5 or clicks), Menu/Save buttons, lobby code bar, online connection, touch d-pad on phones.
+  Host's `arcade.keys(2)` = local W A S D OR the online friend, so 2 players on one keyboard still works in a lobby.
+- 2-player games always open in a lobby (`play_url()` makes a room code). Ratings: POST `/rate {id, stars, voter}`,
+  one vote per browser (`voter` random id in localStorage), stored in `ratings` in the game's json; summaries carry
+  `rating` (average) + `votes`. Top games = saved games (`top`), sorted by plays, most first.
 - `web/gamepad.js`: 2 controllers (Xbox/PS5 standard mapping) → P1 arrows/Space/Enter, P2 WASD/F/G, Y → T, View → Esc.
 - `web/watchdog.js`: only for `?check=1` games, never for guests. Crash/blank → `/repair` → else backup.
 - `Start Online.command`: downloads cloudflared once, starts a quick tunnel, writes `public_url.txt`

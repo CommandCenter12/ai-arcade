@@ -1,5 +1,5 @@
 """
-AI Arcade Generator - the "brain" of the arcade.
+Wishplay (AI Arcade Generator) - the "brain" of the arcade.
 
 Run it:   python3 server.py          (uses your API key)
           python3 server.py --mock   (no key needed, always serves the backup game)
@@ -309,7 +309,11 @@ def store(meta, html):
 
 
 def summary(meta):
-    return {k: meta.get(k) for k in ("id", "title", "players", "plays", "best", "top", "created")}
+    out = {k: meta.get(k) for k in ("id", "title", "players", "plays", "best", "top", "created")}
+    stars = list((meta.get("ratings") or {}).values())
+    out["rating"] = round(sum(stars) / len(stars), 1) if stars else None
+    out["votes"] = len(stars)
+    return out
 
 
 def list_games(top=False, ids=None):
@@ -363,7 +367,15 @@ def make_game(idea, players):
     if problem:
         return {"play": FALLBACK, "notice": f"The AI's game was broken twice ({problem})."}
     store(meta, html)
-    return {"play": f"/play/{meta['id']}?check=1", "id": meta["id"], "title": meta["title"]}
+    return {"play": play_url(meta, check=True), "id": meta["id"], "title": meta["title"]}
+
+
+def play_url(meta, check=False):
+    """Where to play a game. 2-player games always start a lobby with a code a friend can join."""
+    url = f"/play/{meta['id']}?" + ("check=1&" if check else "")
+    if meta["players"] == 2:
+        url += f"room={new_room(meta['id'])}&host=1&"
+    return url.rstrip("?&")
 
 
 def remix_game(gid, change):
@@ -387,7 +399,7 @@ def remix_game(gid, change):
     if problem:
         return dict(keep, notice=f"That change broke the game ({problem}), so here is the last working version.")
     store(meta, html)
-    return {"play": f"/play/{meta['id']}?check=1", "id": meta["id"], "title": meta["title"]}
+    return {"play": play_url(meta, check=True), "id": meta["id"], "title": meta["title"]}
 
 
 def repair_game(gid, error):
@@ -410,7 +422,7 @@ def repair_game(gid, error):
     if problem:
         return {"play": FALLBACK}
     store(meta, html)
-    return {"play": f"/play/{gid}?check=1"}
+    return {"play": play_url(meta, check=True)}
 
 
 # Limits, so a stranger with your link can't spend all your AI credit
@@ -608,7 +620,8 @@ class Handler(SimpleHTTPRequestHandler):
                     room = rooms.get(path[6:].upper())
                 if not room:
                     return self.send_json({"error": "No game with that code. Check the letters and try again."}, 404)
-                return self.send_json({"game": room["game"]})
+                meta = load_meta(room["game"])
+                return self.send_json({"game": room["game"], "title": meta["title"]})
             if path == "/ws":
                 code, role = (q.get("room") or [""])[0].upper(), (q.get("role") or [""])[0]
                 return online_session(self, code, "host" if role == "host" else "guest")
@@ -661,6 +674,13 @@ class Handler(SimpleHTTPRequestHandler):
                 meta = update_meta(str(p.get("id")), lambda m: m.update(top=True))
                 print("Saved to Top Games:", meta["title"])
                 result = {"ok": True}
+            elif path == "/rate":
+                stars, voter = p.get("stars"), str(p.get("voter", ""))[:40]
+                if stars not in (1, 2, 3, 4, 5) or not voter:
+                    return self.send_json({"error": "Rate from 1 to 5 stars."}, 400)
+                # one vote per device; rating again changes your vote
+                meta = update_meta(str(p.get("id")), lambda m: m.setdefault("ratings", {}).update({voter: stars}))
+                result = summary(meta)
             elif path == "/score":
                 score = p.get("score")
                 if isinstance(score, (int, float)) and abs(score) < 1e12:
@@ -669,7 +689,7 @@ class Handler(SimpleHTTPRequestHandler):
                 result = {"ok": True}
             elif path == "/room":
                 meta = load_meta(str(p.get("id")))
-                result = {"code": new_room(meta["id"])}
+                result = {"code": new_room(meta["id"]), "play": play_url(meta)}
             else:
                 return self.send_error(404)
         except KeyError:
@@ -684,7 +704,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     import_old_games()
-    print(f"AI Arcade running at http://localhost:{PORT}  {'(MOCK MODE)' if MOCK else ''}")
+    print(f"Wishplay running at http://localhost:{PORT}  {'(MOCK MODE)' if MOCK else ''}")
     if public_url():
         print(f"Friends anywhere can play at {public_url()}")
     # "Threading" = each connection gets its own helper, so one player can't freeze the arcade for others

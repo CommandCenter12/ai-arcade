@@ -1,4 +1,4 @@
-# AI Arcade
+# Wishplay
 
 Describe any game in your own words. An AI writes it in about a minute, and you play it, alone, with a friend on
 the same screen, or online with a friend anywhere in the world. Runs on a Mac, any web browser, and a
@@ -14,11 +14,11 @@ No key? It still runs, but every game is the backup game "Star Dodge".
 **Never share `api_key.txt` or upload it anywhere.** It is left out of GitHub on purpose (`.gitignore`).
 
 ## What you can do
-- **Create game**: type an idea, choose 1 or 2 players, build.
-- **Top games**: when a game ends, press **T** (or click ★ Save) to put it in Top Games for everyone.
-- **My games**: play your games again, or **change** one ("add a boss", "make it harder").
-- **Host online match**: on a 2-player game. You get a 4-letter code.
-- **Join online game**: type a friend's code.
+- **Make a new game**: type an idea, choose 1 or 2 players. A 2-player game gives you a 4-letter **lobby code**.
+- **Join lobby**: type a friend's code to join their game from any device.
+- **Top games**: games players saved (press **T** or click Save when a game ends). Most played first. Rate them 1-5 stars.
+- **Recent games**: every game you played on this device, newest first, with the date. Still there after you close the page.
+- On any game: play it again, **change** it ("add a boss", "make it harder") or rate it.
 
 Mouse, keyboard, Xbox / PS5 controllers, the arcade joysticks and phone touch screens all work.
 
@@ -26,7 +26,7 @@ Mouse, keyboard, Xbox / PS5 controllers, the arcade joysticks and phone touch sc
 |---|---|---|---|
 | Player 1 | Arrow keys / controller 1 | Space | Enter |
 | Player 2 | W A S D / controller 2 | F | G |
-| Anywhere | T = save to Top Games | Esc = back to menu | |
+| Anywhere | T = save to Top games | Esc = back to menu | 1-5 = rate, after a game |
 
 ## Put it online (friends anywhere)
 Double-click **Start Online.command**. It downloads a small free program called `cloudflared` the first time,

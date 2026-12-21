@@ -1,5 +1,5 @@
 #!/bin/bash
-# Double-click to start the arcade AND put it on the internet, so friends anywhere can play.
+# Double-click to start Wishplay AND put it on the internet, so friends anywhere can play.
 # It uses a free Cloudflare "quick tunnel": you get a web address like https://some-words.trycloudflare.com
 # The address changes every time you start. Close this window to stop everything.
 cd "$(dirname "$0")"

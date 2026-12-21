@@ -24,8 +24,8 @@ Nothing printed for a button? Check its 2 wires (one to its pin, one to GND).
 - **Don't touch the sticks while the ESP32 starts.** It remembers where they rest.
 
 ## Connect it
-On the Mac or Pi, open **Bluetooth settings** and connect to **"AI Arcade Controls"**.
+On the Mac or Pi, open **Bluetooth settings** and connect to **"Wishplay Controls"**.
 The blue light on the ESP32 blinks while waiting and stays on when connected.
 Test it in any text box first: joystick 1 moves the cursor, P2 A types `f`.
 
-If it was paired before and stops connecting: remove "AI Arcade Controls" in Bluetooth settings and connect again.
+If it was paired before and stops connecting: remove "Wishplay Controls" in Bluetooth settings and connect again.
