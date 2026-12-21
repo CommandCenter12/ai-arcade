@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Arcade</title>
+<script src="/gamepad.js"></script>
+<style>
+  :root { --bg: #07090a; --panel: rgba(16, 20, 18, .78); --line: rgba(255, 255, 255, .09); --text: #e6e9e2;
+          --dim: #87918a; --accent: #ff8a00; --good: #8fe36b;
+          --head: "DIN Condensed", "Bahnschrift", "Oswald", "Arial Narrow", Impact, sans-serif;
+          --mono: "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+    font-family: var(--head); text-transform: uppercase; letter-spacing: .06em; }
+
+  /* ---------- Background: dark battlefield glow, grid, radar sweep, scanlines ---------- */
+  .bg { position: fixed; inset: 0; z-index: -1;
+    background: radial-gradient(ellipse at 72% 45%, #1d2721 0%, #0c100e 45%, var(--bg) 75%); }
+  .bg::before { content: ""; position: absolute; inset: 0; opacity: .5;
+    background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 48px 48px; }
+  .bg::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 2px, transparent 2px 4px); }
+  .radar { position: fixed; right: -14vh; bottom: -14vh; width: 70vh; height: 70vh; border-radius: 50%; z-index: -1;
+    border: 1px solid rgba(143,227,107,.12); opacity: .55;
+    background: repeating-radial-gradient(circle, transparent 0 9vh, rgba(143,227,107,.08) 9vh calc(9vh + 1px)); }
+  .radar::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(from 0deg, rgba(143,227,107,.28), transparent 18%);
+    animation: spin 6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---------- Layout ---------- */
+  .app { height: 100%; display: grid; grid-template-rows: auto 1fr auto; padding: 4vh 5vw 3vh; gap: 3vh; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 2vw; }
+  .logo { font-size: 8vh; line-height: .85; font-weight: 800; letter-spacing: .04em; color: #f4f4ee;
+    text-shadow: 0 0 3vh rgba(255,138,0,.25); }
+  .logo span { color: var(--accent); }
+  .tagline { font: 1.6vh var(--mono); color: var(--dim); letter-spacing: .2em; margin-top: 1.2vh; }
+  .chips { display: flex; flex-direction: column; align-items: flex-end; gap: .8vh; font: 1.5vh var(--mono); letter-spacing: .15em; }
+  .chip { padding: .7vh 1.2vh; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--dim); }
+  .chip b { color: var(--good); } .chip.warn b { color: var(--accent); }
+
+  main { display: grid; grid-template-columns: minmax(300px, 40vw) 1fr; gap: 4vw; min-height: 0; }
+  .title { font: 1.7vh var(--mono); color: var(--accent); letter-spacing: .3em; margin-bottom: 1.6vh; }
+  .title::before { content: "/// "; color: var(--dim); }
+
+  /* Menu list */
+  ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: 100%; scrollbar-width: none; }
+  ul::-webkit-scrollbar { display: none; }
+  li { position: relative; display: flex; align-items: center; gap: 1.6vw; padding: 1.4vh 1.8vw 1.4vh 1.4vw;
+    margin-bottom: .6vh; cursor: pointer; border-left: .5vh solid transparent; transition: background .12s, color .12s; }
+  li .num { font: 1.5vh var(--mono); color: var(--dim); width: 3ch; }
+  li .label { font-size: 4.2vh; font-weight: 700; line-height: 1; }
+  li .sub { font: 1.4vh var(--mono); color: var(--dim); letter-spacing: .12em; margin-top: .7vh; text-transform: none; }
+  li .tag { margin-left: auto; font: 1.4vh var(--mono); padding: .4vh .8vh; border: 1px solid currentColor; color: var(--accent); }
+  li:hover { background: rgba(255,255,255,.04); }
+  li.on { border-left-color: #fff; color: #0b0b0b;
+    background: linear-gradient(90deg, var(--accent) 0%, rgba(255,138,0,.75) 55%, rgba(255,138,0,0) 100%); }
+  li.on .num, li.on .sub { color: rgba(0,0,0,.7); }
+  li.on .tag { color: #0b0b0b; }
+  li.on::after { content: "▶"; position: absolute; right: 1vw; font-size: 2vh; color: rgba(0,0,0,.6); }
+  li.back .label { font-size: 2.8vh; color: var(--dim); }
+  li.back.on .label { color: #0b0b0b; }
+  .empty { font: 1.8vh var(--mono); color: var(--dim); text-transform: none; letter-spacing: .05em; line-height: 1.7; padding: 1vh 1.4vw; }
+
+  /* Right-hand briefing panel, with corner brackets */
+  .panel { position: relative; background: var(--panel); border: 1px solid var(--line); padding: 4vh 3vw;
+    backdrop-filter: blur(4px); min-height: 0; overflow: hidden; }
+  .panel::before, .panel::after { content: ""; position: absolute; width: 3vh; height: 3vh; border: .35vh solid var(--accent); }
+  .panel::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+  .panel::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+  .panel h2 { font-size: 6vh; margin: 0 0 2vh; line-height: .95; }
+  .panel p, .panel .text { font: 2vh/1.7 var(--mono); color: #b9c0b8; text-transform: none; letter-spacing: .03em; margin: 0 0 2vh; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5vh; margin: 3vh 0; }
+  .stat { border-top: 2px solid var(--accent); padding-top: 1vh; }
+  .stat div { font: 1.3vh var(--mono); color: var(--dim); letter-spacing: .2em; }
+  .stat b { display: block; font-size: 4.5vh; margin-top: .6vh; }
+  .mini { list-style: none; padding: 0; margin: 2vh 0 0; }
+  .mini li { cursor: default; font: 2vh var(--mono); padding: 1vh 0; border: 0; border-bottom: 1px solid var(--line); margin: 0; }
+  .mini li span { color: var(--accent); width: 3ch; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 1vh 2vw; font: 1.8vh var(--mono); text-transform: none; color: #b9c0b8; margin-top: 2vh; }
+  .keys b { color: var(--text); font-family: var(--head); letter-spacing: .1em; }
+
+  /* Forms: typing an idea, joining a room */
+  .form { grid-column: 1 / -1; max-width: 1100px; width: 100%; justify-self: center; align-self: center; }
+  textarea, input { width: 100%; font: 2.8vh/1.5 var(--mono); color: #fff; background: rgba(0,0,0,.55);
+    border: 1px solid var(--line); border-left: .6vh solid var(--accent); padding: 2.2vh 2vw; outline: none; resize: none; text-transform: none; }
+  textarea { height: 24vh; }
+  textarea:focus, input:focus { border-color: rgba(255,138,0,.6); box-shadow: 0 0 3vh rgba(255,138,0,.12); }
+  input.code { font-size: 9vh; letter-spacing: .5em; text-align: center; text-transform: uppercase; padding: 2vh; }
+  .row { display: flex; gap: 1.2vw; align-items: center; margin-top: 2.2vh; flex-wrap: wrap; }
+  .count { font: 1.5vh var(--mono); color: var(--dim); margin-left: auto; }
+  .btn { font: 700 2.6vh var(--head); letter-spacing: .12em; text-transform: uppercase; color: var(--text); background: rgba(0,0,0,.45);
+    border: 1px solid var(--line); padding: 1.6vh 2.4vw; cursor: pointer;
+    clip-path: polygon(1.2vh 0, 100% 0, 100% calc(100% - 1.2vh), calc(100% - 1.2vh) 100%, 0 100%, 0 1.2vh); }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.go { background: var(--accent); color: #0b0b0b; border-color: var(--accent); }
+  .btn.go:hover { filter: brightness(1.15); color: #0b0b0b; }
+  .btn.sel { border-color: var(--accent); color: var(--accent); background: rgba(255,138,0,.12); }
+  .error { font: 2vh var(--mono); color: #ff6b5a; text-transform: none; margin-top: 2vh; min-height: 3vh; }
+
+  /* Building screen */
+  .busy { grid-column: 1 / -1; align-self: center; justify-self: center; width: min(1000px, 90vw); }
+  .busy h2 { font-size: 8vh; margin: 0; line-height: 1; }
+  .busy .idea { font: 2.2vh/1.6 var(--mono); color: #b9c0b8; text-transform: none; margin: 2vh 0 4vh; }
+  .bar { height: 1.4vh; background: rgba(255,255,255,.06); overflow: hidden; position: relative; }
+  .bar::after { content: ""; position: absolute; inset: 0; width: 40%;
+    background: repeating-linear-gradient(45deg, var(--accent) 0 1.2vh, #c46a00 1.2vh 2.4vh); animation: slide 1.6s ease-in-out infinite; }
+  @keyframes slide { from { left: -40%; } to { left: 100%; } }
+  .steps { list-style: none; padding: 0; margin: 3vh 0 0; font: 2vh var(--mono); }
+  .steps li { cursor: default; padding: .8vh 0; margin: 0; border: 0; color: var(--dim); }
+  .steps li.done { color: var(--good); } .steps li.now { color: var(--text); }
+  .clock { font: 2vh var(--mono); color: var(--accent); float: right; margin-top: 2vh; }
+
+  footer { display: flex; gap: 2.4vw; font: 1.5vh var(--mono); color: var(--dim); letter-spacing: .15em; flex-wrap: wrap; }
+  footer kbd { font: inherit; color: var(--text); border: 1px solid var(--line); padding: .3vh .8vh; margin-right: .6vh; background: rgba(0,0,0,.4); }
+
+  @media (max-width: 800px), (max-aspect-ratio: 1/1) {   /* phones: list on top, briefing below */
+    html, body { overflow: auto; } .app { height: auto; min-height: 100%; grid-template-rows: auto auto auto; }
+    main { grid-template-columns: 1fr; grid-template-rows: auto auto; }
+    ul { max-height: none; } .panel { overflow: visible; min-height: auto; } .panel h2 { font-size: 4.5vh; }
+    li .label { font-size: 3.2vh; } .logo { font-size: 6vh; } .radar, footer, .chips { display: none; }
+    textarea { height: 18vh; }
+  }
+</style>
+</head>
+<body>
+<div class="bg"></div><div class="radar"></div>
+<div class="app">
+  <header>
+    <div>
+      <div class="logo">AI<span>/</span>ARCADE</div>
+      <div class="tagline">// DESCRIBE ANY GAME — THE AI BUILDS IT — PLAY IT IN A MINUTE</div>
+    </div>
+    <div class="chips" id="chips"></div>
+  </header>
+  <main id="main"></main>
+  <footer id="hints"></footer>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// The menu. Every list screen is: a list on the left + a "briefing" panel on the right.
+// Arrow keys / joystick / controller AND mouse all work.
+// ---------------------------------------------------------------------------
+const main = document.getElementById("main"), hints = document.getElementById("hints");
+let status = { mode: "claude", max_idea: 1000, public_url: "" };
+let items = [], choice = 0, back = null, mode = "list", panelFor = () => "";
+
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const post = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+
+// Games made on this device, newest first (kept in the browser)
+const myIds = () => JSON.parse(localStorage.getItem("myGames") || "[]");
+const addMine = (id) => localStorage.setItem("myGames", JSON.stringify([id, ...myIds().filter((x) => x !== id)].slice(0, 60)));
+
+function setHints(list) {
+  hints.innerHTML = list.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join("");
+}
+
+function setChips() {
+  const ok = status.mode !== "mock";
+  document.getElementById("chips").innerHTML =
+    `<div class="chip ${ok ? "" : "warn"}"><b>●</b> ${ok ? "AI ONLINE" : "BACKUP MODE · NO API KEY"}</div>` +
+    (status.public_url ? `<div class="chip">FRIENDS JOIN AT <b>${esc(status.public_url.replace("https://", ""))}</b></div>` : "");
+}
+
+// ---------- List screens ----------
+function listScreen(title, list, panel, onBack) {
+  mode = "list"; items = list; choice = 0; back = onBack; panelFor = panel;
+  main.innerHTML = `<section style="min-height:0;display:flex;flex-direction:column">
+      <div class="title">${esc(title)}</div><ul id="list"></ul></section>
+    <section class="panel" id="panel"></section>`;
+  const ul = document.getElementById("list");
+  if (!list.length) ul.innerHTML = `<div class="empty">Nothing here yet.</div>`;
+  list.forEach((it, i) => {
+    const li = document.createElement("li");
+    if (it.back) li.className = "back";
+    li.innerHTML = `<span class="num">${it.back ? "◀" : String(i + 1).padStart(2, "0")}</span>
+      <div><div class="label">${esc(it.label)}</div>${it.sub ? `<div class="sub">${esc(it.sub)}</div>` : ""}</div>
+      ${it.tag ? `<span class="tag">${esc(it.tag)}</span>` : ""}`;
+    li.onmouseenter = () => select(i);
+    li.onclick = () => { select(i); activate(); };
+    ul.appendChild(li);
+  });
+  setHints([["↑ ↓", "MOVE"], ["SPACE / ENTER / CLICK", "SELECT"], ...(onBack ? [["ESC", "BACK"]] : []), ["CONTROLLER", "A = SELECT · VIEW = BACK"]]);
+  select(0);
+}
+
+function select(i) {
+  if (!items.length) { document.getElementById("panel").innerHTML = panelFor(null); return; }
+  choice = (i + items.length) % items.length;
+  document.querySelectorAll("#list li").forEach((li, n) => li.classList.toggle("on", n === choice));
+  const on = document.querySelectorAll("#list li")[choice];
+  if (on) on.scrollIntoView({ block: "nearest" });
+  document.getElementById("panel").innerHTML = panelFor(items[choice]);
+}
+
+function activate() { if (items[choice]) items[choice].go(); }
+
+const BACK = (fn) => ({ label: "Back", back: true, go: fn, info: "" });
+
+// ---------- Home ----------
+let topCache = [];
+function home() {
+  listScreen("Main menu", [
+    { label: "Create game", sub: "Describe it. The AI builds it.", info: "create",
+      go: () => createScreen() },
+    { label: "Top games", sub: "The best games players saved", info: "top", go: () => gameList("top") },
+    { label: "My games", sub: "Play or change the games you made", info: "mine", go: () => gameList("mine") },
+    { label: "Join online game", sub: "Got a 4-letter code from a friend?", info: "join", go: () => joinScreen() },
+  ], homePanel, null);
+  fetch("/games/top").then((r) => r.json()).then((g) => { topCache = g; select(choice); }).catch(() => {});
+}
+
+function homePanel(it) {
+  const k = it && it.info;
+  if (k === "create") return `<div class="title">Briefing</div><h2>Build any game</h2>
+    <p>Type your idea in your own words — a penguin on a skateboard, a space race, a 2-player tank battle. In about a minute the AI writes the whole game and it starts.</p>
+    <p>Choose <b>2 players</b> to play with a friend on the same screen, or online from anywhere in the world.</p>`;
+  if (k === "top") return `<div class="title">Leaderboard</div><h2>Top games</h2>
+    <p>When a game ends, press <b>T</b> (or click ★ Save) to add it here for everyone.</p>
+    <ul class="mini">${topCache.slice(0, 5).map((g, i) => `<li><span>${i + 1}</span>${esc(g.title)} &nbsp;·&nbsp; ${g.plays} plays</li>`).join("") || "<li>No saved games yet — be the first!</li>"}</ul>`;
+  if (k === "mine") return `<div class="title">Your arsenal</div><h2>My games</h2>
+    <p>${myIds().length} game${myIds().length === 1 ? "" : "s"} made on this device. Pick one to play it again, change it ("add a boss", "make it harder"), or host it online.</p>`;
+  if (k === "join") return `<div class="title">Multiplayer</div><h2>Join a friend</h2>
+    <p>Your friend picks a 2-player game and chooses <b>Host online match</b>. They get a 4-letter code — type it here and you're in, from any device, anywhere.</p>`;
+  return "";
+}
+
+// ---------- Game lists ----------
+async function gameList(which) {
+  listScreen(which === "top" ? "Top games" : "My games", [], () => `<p class="text">Loading…</p>`, home);
+  let games = [];
+  try {
+    games = await fetch(which === "top" ? "/games/top" : "/games?ids=" + myIds().join(",")).then((r) => r.json());
+  } catch (e) {}
+  const list = games.map((g) => ({
+    label: g.title, game: g, tag: g.players === 2 ? "2P" : "",
+    sub: `${g.best != null ? "Best " + Math.round(g.best) + " · " : ""}${g.plays} play${g.plays === 1 ? "" : "s"}${g.top ? " · ★ Top game" : ""}`,
+    go: () => gameScreen(g, () => gameList(which)),
+  }));
+  list.push(BACK(home));
+  listScreen(which === "top" ? "Top games" : "My games", list, (it) => it && it.game ? gamePanel(it.game) :
+    `<div class="title">${which === "top" ? "Leaderboard" : "Your arsenal"}</div><h2>${games.length ? "Pick a game" : "Nothing here yet"}</h2>
+     <p>${which === "top" ? "Save a game after you play it (press T) to put it here." : "Games you create on this device show up here."}</p>`, home);
+}
+
+function gamePanel(g) {
+  return `<div class="title">${g.players === 2 ? "2 players · same screen or online" : "1 player"}</div><h2>${esc(g.title)}</h2>
+    <div class="stats"><div class="stat"><div>BEST</div><b>${g.best != null ? Math.round(g.best) : "—"}</b></div>
+      <div class="stat"><div>PLAYS</div><b>${g.plays}</b></div><div class="stat"><div>STATUS</div><b>${g.top ? "★ TOP" : "NEW"}</b></div></div>
+    <div class="keys"><b>PLAYER 1</b><span>Arrow keys · Space = A · Enter = B · or controller 1</span>
+      ${g.players === 2 ? "<b>PLAYER 2</b><span>W A S D · F = A · G = B · or controller 2</span>" : ""}
+      <b>IN GAME</b><span>T = save to Top Games · Esc = menu</span></div>`;
+}
+
+// ---------- One game: play / host / change ----------
+function gameScreen(g, onBack) {
+  const list = [];
+  if (g.players === 2) {
+    list.push({ label: "Play — same screen", sub: "2 players on this keyboard / 2 controllers", go: () => (location.href = "/play/" + g.id) });
+    list.push({ label: "Host online match", sub: "Get a code. A friend anywhere joins as player 2", go: () => host(g) });
+  } else {
+    list.push({ label: "Play", sub: "Start the game", go: () => (location.href = "/play/" + g.id) });
+  }
+  list.push({ label: "Change this game", sub: "\"Add a boss\", \"make it harder\"…", go: () => remixScreen(g, () => gameScreen(g, onBack)) });
+  list.push(BACK(onBack));
+  listScreen(g.title, list, () => gamePanel(g), onBack);
+}
+
+async function host(g) {
+  try {
+    const d = await post("/room", { id: g.id });
+    location.href = `/play/${g.id}?room=${d.code}&host=1`;
+  } catch (e) { notice("Couldn't create an online room. Is the arcade still running?", null); }
+}
+
+// ---------- Typing screens ----------
+let players = 1;
+function formScreen(html, onBack) {
+  mode = "form"; back = onBack;
+  main.innerHTML = `<section class="form">${html}</section>`;
+  setHints([["ENTER", "BUILD"], ["TAB", "1 OR 2 PLAYERS"], ["ESC", "BACK"], ["MOUSE", "CLICK BUTTONS"]]);
+}
+
+function createScreen() {
+  players = 1;
+  formScreen(`<div class="title">New game</div>
+    <div class="panel" style="padding:4vh 3vw"><h2>Describe your game</h2>
+      <textarea id="box" maxlength="${status.max_idea}" placeholder="e.g. a penguin on a skateboard dodging snowballs, and every 10 seconds it gets faster"></textarea>
+      <div class="row">
+        <span class="btn" id="p1">1 player</span><span class="btn" id="p2">2 players</span>
+        <span class="count" id="count">0 / ${status.max_idea}</span>
+      </div>
+      <div class="row"><span class="btn" id="cancel">◀ Back</span><span class="btn go" id="build">Build game ▶</span></div>
+      <div class="error" id="err"></div></div>`, home);
+  const $ = (id) => document.getElementById(id);
+  const box = $("box"), p1 = $("p1"), p2 = $("p2");
+  const showPlayers = () => { p1.classList.toggle("sel", players === 1); p2.classList.toggle("sel", players === 2); box.focus(); };
+  p1.onclick = () => { players = 1; showPlayers(); };
+  p2.onclick = () => { players = 2; showPlayers(); };
+  box.oninput = () => ($("count").textContent = `${box.value.length} / ${status.max_idea}`);
+  $("cancel").onclick = home;
+  $("build").onclick = submitForm;
+  showPlayers();
+}
+
+function remixScreen(g, onBack) {
+  formScreen(`<div class="title">Change ${esc(g.title)}</div>
+    <div class="panel" style="padding:4vh 3vw"><h2>What should change?</h2>
+      <textarea id="box" maxlength="1000" placeholder="e.g. add a boss at the end, make it harder, make the player a cat"></textarea>
+      <div class="row"><span class="btn" id="cancel">◀ Back</span><span class="btn go" id="build">Change it ▶</span></div>
+      <div class="error" id="err"></div>
+      <p>The old version stays saved. The changed one is a new game in My games.</p></div>`, onBack);
+  formScreen.game = g;
+  document.getElementById("cancel").onclick = onBack;
+  document.getElementById("build").onclick = submitForm;
+  setTimeout(() => document.getElementById("box")?.focus(), 0);
+}
+
+function joinScreen() {
+  formScreen(`<div class="title">Join online game</div>
+    <div class="panel" style="padding:4vh 3vw;max-width:800px;margin:auto"><h2>Enter the code</h2>
+      <input class="code" id="code" maxlength="4" autocomplete="off" spellcheck="false" placeholder="ABCD">
+      <div class="row"><span class="btn" id="cancel">◀ Back</span><span class="btn go" id="build">Join ▶</span></div>
+      <div class="error" id="err"></div></div>`, home);
+  setHints([["ENTER", "JOIN"], ["ESC", "BACK"]]);
+  document.getElementById("cancel").onclick = home;
+  document.getElementById("build").onclick = join;
+  setTimeout(() => document.getElementById("code")?.focus(), 0);
+}
+
+async function join() {
+  const err = document.getElementById("err");
+  const c = document.getElementById("code").value.trim().toUpperCase();
+  if (c.length !== 4) { err.textContent = "The code has 4 letters."; return; }
+  try {
+    const r = await fetch("/room/" + c);
+    const d = await r.json();
+    if (!r.ok) { err.textContent = d.error; return; }
+    location.href = `/play/${d.game}?room=${c}`;
+  } catch (e) { err.textContent = "Couldn't reach the arcade. Check your internet."; }
+}
+
+function submitForm() {
+  if (document.getElementById("code")) return join();
+  const text = document.getElementById("box").value.trim();
+  if (!text) { document.getElementById("err").textContent = "Type something first."; return; }
+  if (back === home) send("/generate", { idea: text, players }, text);
+  else send("/remix", { id: formScreen.game.id, change: text }, "Change: " + text);
+}
+
+// ---------- Building ----------
+const STEPS = [[0, "Sending your idea to the AI"], [4, "Designing the game"], [15, "Writing the code"],
+               [45, "Adding the finishing touches"], [75, "Checking it works"]];
+async function send(path, body, label) {
+  mode = "busy";
+  const t0 = Date.now();
+  main.innerHTML = `<section class="busy"><div class="title">Building — usually 30 to 90 seconds</div>
+    <h2>Building your game</h2><div class="idea">"${esc(label)}"</div>
+    <div class="bar"></div><span class="clock" id="clock">00:00</span><ul class="steps" id="steps"></ul></section>`;
+  setHints([["TIP", "WHEN A GAME ENDS, PRESS T TO SAVE IT TO TOP GAMES"]]);
+  const tick = setInterval(() => {
+    const s = Math.floor((Date.now() - t0) / 1000);
+    const el = document.getElementById("clock");
+    if (!el) return clearInterval(tick);
+    el.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    const now = STEPS.filter(([t]) => s >= t).length - 1;
+    document.getElementById("steps").innerHTML = STEPS.map(([, t], i) =>
+      `<li class="${i < now ? "done" : i === now ? "now" : ""}">${i < now ? "✓" : i === now ? "▶" : "·"} ${t}</li>`).join("");
+  }, 250);
+  try {
+    const d = await post(path, body);
+    clearInterval(tick);
+    if (d.id) addMine(d.id);
+    if (d.notice) notice(d.notice, d.play);
+    else location.href = d.play;
+  } catch (e) {
+    clearInterval(tick);
+    notice("Lost connection to the arcade while building.", "/play/fallback");
+  }
+}
+
+// Tell the player why they aren't getting a new game, instead of silently loading another one
+function notice(why, play) {
+  const list = [];
+  if (play) list.push({ label: play.includes("fallback") ? "Play Star Dodge" : "Play the last version", go: () => (location.href = play) });
+  list.push({ label: "Back to menu", go: home });
+  listScreen("Mission update", list, () => `<div class="title">The AI couldn't do that</div><h2>Not this time</h2>
+    <p>${esc(why)}</p>`, home);
+}
+
+// ---------- Keyboard / joystick / controller ----------
+window.addEventListener("keydown", (e) => {
+  if (mode === "busy") return;
+  if (mode === "form") {
+    if (e.key === "Escape") { e.preventDefault(); back(); }
+    else if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!e.repeat) submitForm(); }
+    else if (e.key === "Tab" && document.getElementById("p1")) {
+      e.preventDefault(); document.getElementById(players === 1 ? "p2" : "p1").click();
+    }
+    return; // every other key types into the box
+  }
+  if (e.repeat && (e.key === " " || e.key === "Enter")) return;   // ignore a key still held from the last screen
+  if (e.key === "ArrowDown") select(choice + 1);
+  else if (e.key === "ArrowUp") select(choice - 1);
+  else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") activate();
+  else if ((e.key === "Escape" || e.key === "ArrowLeft" || e.key === "Backspace") && back) back();
+  else return;
+  e.preventDefault();
+});
+
+fetch("/status").then((r) => r.json()).then((d) => { status = d; setChips(); }).catch(setChips);
+setChips();
+home();
+</script>
+</body>
+</html>

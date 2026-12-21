@@ -1,0 +1,15 @@
+# Secrets: never upload these
+api_key.txt
+.env
+
+# Games people made (they stay on the arcade, not on GitHub)
+games/*.html
+games/*.json
+
+# Made while running
+arcade.log
+tunnel.log
+public_url.txt
+cloudflared
+__pycache__/
+.DS_Store

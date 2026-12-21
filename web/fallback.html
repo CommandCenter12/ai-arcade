@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Backup game: Star Dodge</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Hand-written backup game. It loads whenever the AI's game fails, so the box never shows an error.
+const c = document.getElementById("c"), ctx = c.getContext("2d");
+function resize() { c.width = innerWidth; c.height = innerHeight; }
+addEventListener("resize", resize); resize();
+
+const keys = {};
+let mode = "title", player, rocks, score, timeLeft, last = 0, spawn = 0;
+
+function reset() {
+  player = { x: c.width / 2, y: c.height - 80, r: 18 };
+  rocks = []; score = 0; timeLeft = 45; spawn = 0; mode = "play";
+}
+
+addEventListener("keydown", (e) => {
+  keys[e.key] = true;
+  if (e.key === " " && mode !== "play") reset();
+  if (e.key === "Enter" && (mode === "over" || mode === "win")) location.href = "/";
+  if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault();
+});
+addEventListener("keyup", (e) => { keys[e.key] = false; });
+
+function text(t, x, y, size, col) {
+  ctx.fillStyle = col; ctx.font = `bold ${size}px monospace`; ctx.textAlign = "center"; ctx.fillText(t, x, y);
+}
+
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  ctx.fillStyle = "#050518"; ctx.fillRect(0, 0, c.width, c.height);
+  const s = Math.min(c.width, c.height) / 600;
+
+  if (mode === "title") {
+    text("STAR DODGE", c.width / 2, c.height / 2 - 40 * s, 64 * s, "#ffd400");
+    text("Dodge the rocks for 45 seconds", c.width / 2, c.height / 2 + 20 * s, 24 * s, "#7fd1ff");
+    text("Press SPACE to start", c.width / 2, c.height / 2 + 70 * s, 28 * s, "#fff");
+  } else if (mode === "play") {
+    const sp = 420 * s;
+    if (keys.ArrowLeft) player.x -= sp * dt;
+    if (keys.ArrowRight) player.x += sp * dt;
+    if (keys.ArrowUp) player.y -= sp * dt;
+    if (keys.ArrowDown) player.y += sp * dt;
+    player.x = Math.max(player.r, Math.min(c.width - player.r, player.x));
+    player.y = Math.max(player.r, Math.min(c.height - player.r, player.y));
+
+    spawn -= dt;
+    if (spawn <= 0) {
+      spawn = Math.max(0.15, 0.6 - (45 - timeLeft) / 90);
+      rocks.push({ x: Math.random() * c.width, y: -30, r: (12 + Math.random() * 22) * s, v: (180 + Math.random() * 220) * s });
+    }
+    for (const r of rocks) {
+      r.y += r.v * dt;
+      if (Math.hypot(r.x - player.x, r.y - player.y) < r.r + player.r) mode = "over";
+    }
+    rocks = rocks.filter((r) => r.y < c.height + 50);
+    timeLeft -= dt; score += Math.round(100 * dt);
+    if (timeLeft <= 0) { timeLeft = 0; mode = "win"; }
+
+    ctx.fillStyle = "#aa6633";
+    for (const r of rocks) { ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, 7); ctx.fill(); }
+    ctx.fillStyle = "#4df"; ctx.beginPath();
+    ctx.moveTo(player.x, player.y - player.r); ctx.lineTo(player.x - player.r, player.y + player.r);
+    ctx.lineTo(player.x + player.r, player.y + player.r); ctx.fill();
+    ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.font = `bold ${28 * s}px monospace`;
+    ctx.fillText(`SCORE ${score}`, 20, 40 * s); ctx.fillText(`TIME ${Math.ceil(timeLeft)}`, 20, 80 * s);
+  } else {
+    text(mode === "win" ? "YOU SURVIVED!" : "GAME OVER", c.width / 2, c.height / 2 - 40 * s, 60 * s, mode === "win" ? "#4f4" : "#f44");
+    text(`Score: ${score}`, c.width / 2, c.height / 2 + 15 * s, 32 * s, "#fff");
+    text("SPACE = play again    ENTER = new game", c.width / 2, c.height / 2 + 70 * s, 22 * s, "#7fd1ff");
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
