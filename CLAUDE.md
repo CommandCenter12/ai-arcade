@@ -27,6 +27,7 @@ Explain things simply, no jargon. Push back on decisions that look wrong.
 - `Start Online.command`: downloads cloudflared once, starts a quick tunnel, writes `public_url.txt`
   (shown in the menu and the room bar). `start.sh` (Pi) does the same if cloudflared is installed.
 - `WIRING.md`: Pi + ESP32 + joystick + button wiring, controller pairing.
+- `esp32/`: ESP32 Bluetooth-keyboard program + upload/test steps (`esp32/README.md`).
 
 ## AI providers (chosen by the key in api_key.txt)
 - `ova_...` → Aqeel's own Open-Verse API (`POST https://open-verse-ai.boukeilehm.workers.dev/v1/ask`,
@@ -63,7 +64,11 @@ Explain things simply, no jargon. Push back on decisions that look wrong.
   or through a real Cloudflare tunnel.
 
 ## Known issues / next steps
-0. Next: ESP32 program (Bluetooth keyboard, plain ESP32, pins in WIRING.md, with a button test mode).
+0. ESP32 program written (`esp32/arcade_controls/arcade_controls.ino`): BLE HID keyboard using the ESP32 core's built-in
+   BLE library (BLEHIDDevice), report ID 1, 6-key boot-style report; serial test mode at 115200. NOT yet compiled
+   with the real ESP32 core (the cloud session could not download it) - only a plain C++ check with stand-in headers.
+   If the student's compile fails, the likely spots are BLEHIDDevice::manufacturer(...) and
+   BLESecurity::setAuthenticationMode(...), whose signatures changed between ESP32 core versions.
 1. Run one real game with Open-Verse short mode. Watch the Terminal: if answers come back cut off
    ("file is cut off"), Open-Verse also limits answer length.
 2. Better fix: raise Open-Verse's 500-char question limit to ~20,000 and its max output to ~8,000 tokens

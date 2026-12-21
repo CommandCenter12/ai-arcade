@@ -64,8 +64,7 @@ It can also act as a USB keyboard.
   Never connect the battery to `3V3`. A 7.4 V pack needs a 2S (8.4 V) charger, not a phone charger.
   Easier: a small USB power bank into the ESP32's USB port.
 
-The ESP32 program (Bluetooth keyboard) is the next step. It will include a test mode that shows which key each
-button sends.
+The ESP32 program is in `esp32/arcade_controls/`. How to upload it, test the wiring and pair it: `esp32/README.md`.
 
 ## Xbox / PS5 controllers
 - **Mac:** System Settings → Bluetooth. Xbox: hold the small pair button on top until the logo flashes fast.

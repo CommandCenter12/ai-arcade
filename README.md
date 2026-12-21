@@ -47,6 +47,7 @@ While it is online, strangers with the link could make games on your key, so:
 - `web/fallback.html`: the backup game "Star Dodge"
 - `start.sh`: starts everything full screen on the Raspberry Pi
 - `WIRING.md`: how to wire the Pi, the ESP32, the joysticks and the buttons
+- `esp32/`: the ESP32 program and how to upload and test it
 - `games/`: every game made (not uploaded to GitHub)
 
 ## Test it
