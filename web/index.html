@@ -1,409 +1,577 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wishplay</title>
+<title>PLAYCRAFT: describe a game, then play it</title>
+<meta name="description" content="Describe any game in your own words. PLAYCRAFT builds it in about a minute. Play alone, with a friend on one keyboard, or online with a 6-digit lobby code.">
+<meta name="theme-color" content="#FAF9F6">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<!-- Share preview (Open Graph + Twitter). The server fills in %ORIGIN% with this arcade's address. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PLAYCRAFT">
+<meta property="og:title" content="PLAYCRAFT: describe a game, then play it">
+<meta property="og:description" content="Type a game idea. Play it in about a minute, alone or with a friend anywhere using a lobby code.">
+<meta property="og:url" content="%ORIGIN%/">
+<meta property="og:image" content="%ORIGIN%/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PLAYCRAFT logo and the Create a New Game card">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PLAYCRAFT: describe a game, then play it">
+<meta name="twitter:description" content="Type a game idea. Play it in about a minute, alone or with a friend anywhere using a lobby code.">
+<meta name="twitter:image" content="%ORIGIN%/og.png">
+<link rel="stylesheet" href="/style.css">
 <script src="/gamepad.js"></script>
 <style>
-  :root { --bg: #fbf7f2; --card: #ffffff; --text: #2b2a33; --soft: #6d6a78; --line: #ece6de;
-          --accent: #ff6a4d; --accent-soft: #ffe9e4; --teal: #12a594; --star: #ffb020;
-          --font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
-  button, input, textarea { font: inherit; color: inherit; }
-  .page { max-width: 1100px; margin: 0 auto; padding: 28px 28px 60px; }
+  /* ---------- Create ---------- */
+  .narrow { max-width: 640px; margin: 3vh auto 0; }
+  .create-card { padding: 32px; }
+  .create-card h1 { text-align: center; }
+  .create-card .sub { text-align: center; color: var(--muted); margin: 8px 0 22px; font-size: 17px; }
+  textarea { display: block; width: 100%; min-height: 150px; border: 1px solid var(--line); border-radius: var(--r-sm);
+    padding: 14px 16px; font-size: 17px; line-height: 1.55; resize: vertical; background: var(--card); }
+  textarea::placeholder { color: #64748B; }
+  textarea:focus { border-color: var(--amber-600); box-shadow: 0 0 0 3px var(--amber-100); outline: none; }
+  .under { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--muted); margin-top: 8px; }
+  .row-actions, .create-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .create-actions { margin-top: 18px; }
+  .create-actions .grow { margin-left: auto; }
+  .switch { display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; padding: 4px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; border-radius: var(--r-sm); }
+  .track { width: 42px; height: 24px; border-radius: 12px; background: #D6D3D1; position: relative; transition: background-color .18s var(--ease); }
+  .knob { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .18s var(--ease); }
+  .switch[aria-checked="true"] .track { background: var(--amber-600); }
+  .switch[aria-checked="true"] .knob { transform: translateX(18px); }
+  .badge { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 12px; border-radius: var(--r-sm);
+    background: var(--amber-50); border: 1px solid var(--amber-100); font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .badge b { font-family: var(--mono); font-size: 16px; letter-spacing: .06em; }
+  .badge .btn-text { height: 30px; color: var(--amber-800); }
+  .note { margin-top: 14px; font-size: 15px; color: var(--amber-800); background: var(--amber-50); border: 1px solid var(--amber-100);
+    border-radius: var(--r-sm); padding: 10px 12px; }
+  .jump { display: flex; justify-content: center; margin-top: 18px; }
+  .jump a { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; color: var(--muted);
+    text-decoration: none; padding: 6px 10px; border-radius: var(--r-sm); }
+  .jump a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
-  /* Top bar */
-  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 36px; }
-  .logo { display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 800; letter-spacing: -.02em;
-    background: none; border: 0; padding: 0; cursor: pointer; }
-  .logo i { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); display: inline-block; position: relative; }
-  .logo i::after { content: ""; position: absolute; left: 12px; top: 9px; border-left: 13px solid #fff;
-    border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
-  .pill { font-size: 14px; color: var(--soft); background: var(--card); border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; }
-  .pill b { color: var(--teal); } .pill.warn b { color: var(--accent); }
+  /* ---------- Library ---------- */
+  .head { margin-bottom: 24px; } .head p { color: var(--muted); margin-top: 6px; font-size: 17px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  .col-head { padding: 18px 20px; border-bottom: 1px solid var(--line); }
+  .col-head p { color: var(--muted); font-size: 15px; margin-top: 2px; }
+  .row { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .rank { width: 26px; text-align: center; font-weight: 700; font-size: 18px; color: var(--amber-800); font-variant-numeric: tabular-nums; }
+  .row-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; min-width: 0; }
+  .row-title span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-meta { font-size: 14px; font-weight: 500; color: var(--muted); margin: 2px 0 4px; }
+  .row-meta .stars { margin-right: 6px; }
+  .empty { padding: 28px 20px; color: var(--muted); font-size: 16px; }
+  .skel-row { display: grid; grid-template-columns: 1fr 70px; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .skel-row div:first-child { display: grid; gap: 8px; }
 
-  h1 { font-size: 40px; margin: 0 0 8px; letter-spacing: -.02em; }
-  h2 { font-size: 22px; margin: 36px 0 14px; }
-  p.lead { font-size: 18px; color: var(--soft); margin: 0 0 24px; }
+  /* ---------- Multiplayer ---------- */
+  .mp { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: start; }
+  .mp .card { padding: 24px; display: grid; gap: 16px; }
+  .mp .card > p { color: var(--muted); margin-top: -8px; }
+  .code-box { border: 1px dashed #CFC8BB; background: var(--bg); border-radius: var(--r); padding: 18px; text-align: center; }
+  .code-box small { display: block; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .big-code { font-family: var(--mono); font-size: 46px; font-weight: 700; letter-spacing: .06em; line-height: 1.2; }
+  .big-code i { font-style: normal; color: #A8A29E; padding: 0 .15em; }
+  .state { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .state small { display: block; font-weight: 500; color: var(--muted); font-size: 14px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--amber); flex: none; box-shadow: 0 0 0 4px var(--amber-100); }
+  .dot.ok { background: #22C55E; box-shadow: 0 0 0 4px #DCFCE7; }
+  .picks { display: grid; gap: 8px; }
+  .picks h3 { font-size: 15px; color: var(--muted); }
+  .pick { display: grid; gap: 2px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm);
+    padding: 10px 12px; cursor: pointer; }
+  .pick b { font-size: 16px; } .pick span { font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick[aria-pressed="true"] { border-color: var(--amber-600); background: var(--amber-50); box-shadow: inset 0 0 0 1px var(--amber-600); }
+  .big-input { font-family: var(--mono); font-size: 22px; font-weight: 600; letter-spacing: .1em; height: 52px; width: 100%;
+    text-align: center; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); }
+  .big-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-50); }
+  .tip { font-size: 14px; color: var(--muted); }
 
-  /* Everything you can pick has the class "nav" */
-  .nav { cursor: pointer; border: 2px solid transparent; transition: transform .08s, box-shadow .12s, background .12s; }
-  .nav:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
-  .btn { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; padding: 13px 22px;
-    border-radius: 999px; background: var(--card); box-shadow: 0 1px 0 var(--line), 0 0 0 1px var(--line) inset; }
-  .btn:hover { background: #f6f1ea; }
-  .btn.primary { background: var(--accent); color: #fff; box-shadow: none; }
-  .btn.primary:hover { background: #f25a3c; }
-  .btn.primary:focus { border-color: var(--text); }
-  .btn.big { font-size: 22px; padding: 18px 30px; }
-  .btn.on { background: var(--accent-soft); color: #c2412a; box-shadow: 0 0 0 1px #ffc9bd inset; }
-  .back { margin-bottom: 20px; }
+  /* ---------- Building ---------- */
+  .build-card { padding: 32px; display: grid; gap: 18px; }
+  .build-card h1 { font-size: 26px; text-align: center; }
+  .quote { text-align: center; color: var(--muted); font-size: 16px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .progress { position: relative; height: 30px; border-radius: var(--r-sm); background: var(--bg-sunk); overflow: hidden; border: 1px solid var(--line); }
+  .progress .fill { position: absolute; inset: 0; background: linear-gradient(90deg, #FBBF24, var(--amber) 60%, var(--amber-600));
+    transform-origin: left; transform: scaleX(0); transition: transform .6s var(--ease); }
+  .progress span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 700; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 15px; }
+  .steps li { display: flex; align-items: center; gap: 10px; color: var(--muted); font-weight: 500; }
+  .steps li.done { color: var(--text); } .steps li.now { color: var(--text); font-weight: 700; }
+  .mark { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #D6D3D1; display: grid; place-items: center; flex: none; }
+  .done .mark { background: var(--green); border-color: var(--green); color: #fff; }
+  .now .mark { border-color: var(--amber-600); border-top-color: transparent; animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .preview { display: grid; gap: 8px; }
+  .preview .skel:first-child { aspect-ratio: 16 / 5; }
+  .preview .skel { height: 12px; } .preview .skel:first-child { height: auto; }
 
-  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
-  .tile { text-align: left; background: var(--card); border-radius: 20px; padding: 22px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
-  .tile:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
-  .tile b { display: block; font-size: 21px; margin-bottom: 4px; }
-  .tile span { color: var(--soft); font-size: 15px; }
-  .tile .dot { width: 38px; height: 38px; border-radius: 12px; margin-bottom: 14px; display: flex; align-items: center;
-    justify-content: center; font-size: 20px; color: #fff; }
-
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
-  .card { text-align: left; background: var(--card); border-radius: 16px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
-  .card:hover { box-shadow: 0 6px 18px rgba(0,0,0,.08); }
-  .card b { display: block; font-size: 18px; margin-bottom: 6px; }
-  .meta { color: var(--soft); font-size: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .stars { color: var(--star); font-weight: 700; }
-  .tag { background: #e3f6f3; color: var(--teal); border-radius: 999px; padding: 2px 9px; font-size: 13px; font-weight: 700; }
-
-  .rows { display: flex; flex-direction: column; gap: 10px; }
-  .row { display: flex; align-items: center; gap: 16px; text-align: left; background: var(--card); border-radius: 16px;
-    padding: 14px 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); width: 100%; }
-  .row:hover { box-shadow: 0 6px 18px rgba(0,0,0,.08); }
-  .row .rank { font-size: 20px; font-weight: 800; color: var(--soft); width: 32px; text-align: center; }
-  .row .rank.gold { color: var(--star); }
-  .row .name { flex: 1; } .row .name b { display: block; font-size: 18px; margin-bottom: 3px; }
-  .row .when { color: var(--soft); font-size: 15px; white-space: nowrap; }
-  .empty { background: var(--card); border-radius: 16px; padding: 28px; color: var(--soft); font-size: 17px; }
-
-  .box { background: var(--card); border-radius: 24px; padding: 28px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
-  textarea, input { width: 100%; border: 2px solid var(--line); border-radius: 16px; padding: 16px 18px; font-size: 20px;
-    background: #fffdfb; outline: none; resize: none; }
-  textarea { height: 150px; }
-  textarea:focus, input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
-  input.code { font-size: 48px; font-weight: 800; letter-spacing: .4em; text-align: center; text-transform: uppercase; max-width: 420px; display: block; }
-  .actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
-  .hint { color: var(--soft); font-size: 15px; }
-  .error { color: #d4321b; margin-top: 12px; min-height: 22px; }
-
-  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0 24px; }
-  .stat { background: var(--card); border-radius: 14px; padding: 12px 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
-  .stat small { display: block; color: var(--soft); font-size: 13px; } .stat b { font-size: 22px; }
-  .rate { display: flex; align-items: center; gap: 6px; margin-top: 28px; }
-  .rate .nav { background: none; font-size: 34px; color: #d9d6e0; padding: 0 4px; border-radius: 10px; line-height: 1.1; }
-  .rate .nav.on { color: var(--star); }
-
-  .loading { text-align: center; padding-top: 60px; }
-  .bar { height: 12px; background: var(--line); border-radius: 999px; overflow: hidden; max-width: 520px; margin: 28px auto 14px; }
-  .bar div { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .5s; }
-
-  .keys-help { position: fixed; bottom: 14px; left: 0; right: 0; text-align: center; color: var(--soft); font-size: 14px; }
-  kbd { font: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; }
-
-  @media (max-width: 720px) {
-    h1 { font-size: 30px; } .tiles { grid-template-columns: 1fr; } .keys-help { display: none; }
-    .row .when { display: none; } input.code { font-size: 36px; }
+  @media (max-width: 860px) {
+    .two, .mp { grid-template-columns: 1fr; }
+    .create-card, .build-card { padding: 22px; }
+    .big-code { font-size: 38px; }
+    .keys-help { display: none; }
   }
 </style>
 </head>
 <body>
-<div class="page">
-  <div class="top">
-    <button class="logo nav" id="logo"><i></i><span>Wishplay</span></button>
-    <span class="pill" id="status"></span>
-  </div>
-  <main id="main"></main>
-</div>
-<div class="keys-help"><kbd>↑ ↓ ← →</kbd> move &nbsp; <kbd>Space</kbd> pick &nbsp; <kbd>Esc</kbd> back &nbsp;·&nbsp; mouse and controllers work too</div>
+<header class="topbar" id="topbar"></header>
+<script src="/ui.js"></script>
+<script>PC.topbar(({ "#library": "library", "#multiplayer": "multiplayer" })[location.hash] || "create");</script>
+
+<main class="main" id="main">
+  <!-- ======================= Create ======================= -->
+  <section class="panel" id="panel-create" role="tabpanel" aria-labelledby="tab-create">
+    <div class="narrow">
+      <div class="card create-card">
+        <h1>Create a New Game</h1>
+        <p class="sub">Describe any game in your own words. PLAYCRAFT writes it and opens it, usually in under 90 seconds.</p>
+        <label class="sr-only" for="idea">Your game idea</label>
+        <textarea id="idea" class="nav" rows="5" maxlength="1000"
+          placeholder="Example: A 2D maze game where you eat yellow pellets, dodge 4 colorful ghosts, grab fruit for bonus points, and eat power pellets to chase the ghosts back."></textarea>
+        <div class="under"><span id="count">0 / 1000</span><span class="keys-help">Enter builds it. Shift + Enter adds a new line.</span></div>
+        <div class="create-actions">
+          <button class="switch nav" id="twoP" role="switch" aria-checked="false" type="button"><span class="track"><span class="knob"></span></span><span>2-Player</span></button>
+          <span class="badge" id="badge" hidden>Lobby code <b id="badgeCode"></b>
+            <button class="btn-text nav" id="badgeCopy" type="button" aria-label="Copy invite link">${copy}</button></span>
+          <button class="btn btn-primary grow nav" id="buildBtn" type="button">${play}<span>Build &amp; Play</span></button>
+        </div>
+        <p class="err" id="createErr" role="alert"></p>
+        <p class="note" id="mockNote" hidden>No AI key is set up on this arcade, so every game will be the backup game, Star Dodge.</p>
+      </div>
+      <div class="jump"><a class="nav" href="/#library" data-go="library">Want to play a past game? Open My Library ${arrow}</a></div>
+    </div>
+  </section>
+
+  <!-- ======================= My Library ======================= -->
+  <section class="panel" id="panel-library" role="tabpanel" aria-labelledby="tab-library" hidden>
+    <div class="head"><h1>My Library</h1><p>Recent games stay on this device, even after you close the tab. Top games are saved and rated by everyone.</p></div>
+    <div class="two">
+      <section class="card"><div class="col-head"><h2>Recent Games</h2><p>Played on this device, newest first</p></div><div id="recentList"></div></section>
+      <section class="card"><div class="col-head"><h2>Top Games</h2><p>Most played first, least played last</p></div><div id="topList"></div></section>
+    </div>
+  </section>
+
+  <!-- ======================= Multiplayer ======================= -->
+  <section class="panel" id="panel-multiplayer" role="tabpanel" aria-labelledby="tab-multiplayer" hidden>
+    <div class="head"><h1>Multiplayer</h1><p>Two players, two devices, anywhere. No account needed.</p></div>
+    <div class="mp">
+      <section class="card" aria-labelledby="hostTitle">
+        <h2 id="hostTitle">2-Player Game Lobby</h2>
+        <p>Send your friend this code or the invite link, then start a game.</p>
+        <div class="code-box"><small>Your lobby code</small><div class="big-code" id="mpCode" aria-live="polite">&nbsp;</div></div>
+        <button class="btn btn-ghost btn-wide nav" id="copyInvite" type="button">${copy}<span>Copy Invite Link</span></button>
+        <div class="state" id="mpState"><span class="dot"></span><div>Waiting for Player 2 to join<small>They open the link, or press Join Lobby and type the code.</small></div></div>
+        <div class="picks" id="picks"></div>
+        <button class="btn btn-primary btn-wide nav" id="startLobby" type="button">${play}<span>Start Lobby Game</span></button>
+        <button class="btn-text nav" id="newCode" type="button" style="justify-self:center">${refresh}<span>Generate New Lobby Code</span></button>
+      </section>
+      <section class="card" aria-labelledby="joinTitle">
+        <h2 id="joinTitle">Join Active Lobby</h2>
+        <p>Got a code from a friend? Type or paste it here to jump into their game.</p>
+        <div id="joinBox">
+          <label class="sr-only" for="mpJoin">6-digit lobby code</label>
+          <input class="big-input nav" id="mpJoin" inputmode="numeric" placeholder="000 000" spellcheck="false" autocomplete="off">
+          <p class="err" id="mpErr" role="alert"></p>
+          <button class="btn btn-join btn-wide nav" id="mpJoinBtn" type="button">${join}<span>Join Game Lobby</span>${arrow}</button>
+        </div>
+        <div id="waitBox" hidden>
+          <div class="state"><span class="dot"></span><div>You're in lobby <span id="waitCode" style="font-family:var(--mono)"></span><small id="waitText">Waiting for the host to start a game. It opens here by itself.</small></div></div>
+          <button class="btn btn-ghost nav" id="leaveWait" type="button" style="margin-top:16px">Leave Lobby</button>
+        </div>
+        <p class="tip">Playing together adds the game to Recent Games on both devices.</p>
+      </section>
+    </div>
+  </section>
+
+  <!-- ======================= Change a game ======================= -->
+  <section class="panel" id="panel-change" hidden>
+    <div class="narrow"><div class="card create-card">
+      <h1 id="changeTitle">Change this game</h1>
+      <p class="sub">Say what to change. You get a new version and the original stays in your library.</p>
+      <label class="sr-only" for="changeText">What should change</label>
+      <textarea id="changeText" class="nav" maxlength="1000" placeholder="Example: add a boss at the end, make the ghosts faster, give the player 5 lives"></textarea>
+      <div class="create-actions">
+        <button class="btn btn-ghost nav" id="changeCancel" type="button">Cancel</button>
+        <button class="btn btn-primary grow nav" id="changeBtn" type="button">${play}<span>Build New Version</span></button>
+      </div>
+      <p class="err" id="changeErr" role="alert"></p>
+    </div></div>
+  </section>
+
+  <!-- ======================= Building (loading) ======================= -->
+  <section class="panel" id="panel-build" hidden aria-live="polite">
+    <div class="narrow" style="max-width:580px"><div class="card build-card">
+      <h1>Building your game...</h1>
+      <p class="quote" id="buildIdea"></p>
+      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="bar"><div class="fill" id="fill"></div><span id="pct">0% complete</span></div>
+      <ul class="steps" id="steps"></ul>
+      <div class="preview" aria-hidden="true"><div class="skel"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:45%"></div></div>
+      <button class="btn btn-ghost nav" id="cancelBuild" type="button" style="justify-self:center">Cancel</button>
+    </div></div>
+  </section>
+
+  <!-- ======================= Something went wrong ======================= -->
+  <section class="panel" id="panel-notice" hidden>
+    <div class="narrow"><div class="card create-card" style="display:grid;gap:18px">
+      <h1>That didn't work this time</h1>
+      <p class="sub" id="noticeText" style="margin:0"></p>
+      <div class="create-actions" style="justify-content:center;margin:0" id="noticeActions"></div>
+    </div></div>
+  </section>
+</main>
+<footer class="footer" id="footer"></footer>
 
 <script>
 // ---------------------------------------------------------------------------
-// The menu. Anything you can pick has the class "nav": the mouse clicks it,
-// and arrow keys / joystick / controller move between them (Space or Enter picks).
+// The menu: three tabs (Create, My Library, Multiplayer) plus the building screen.
+// Everything you can pick has the class "nav", so the mouse, arrow keys, the
+// arcade joystick and game controllers all work.
 // ---------------------------------------------------------------------------
-const NAME = "Wishplay";
-const main = document.getElementById("main");
-let status = { mode: "claude", max_idea: 1000, public_url: "" };
-let back = null, acts = [], busy = false;
-
-const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const post = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
-const $ = (id) => document.getElementById(id);
-
-// act(fn) gives a button something to do when it is picked (each button gets its own number)
-const act = (fn) => `data-a="${acts.push(fn) - 1}"`;
-document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-a]");
-  if (b && !busy) acts[b.dataset.a]();
+const { $, esc, icon, post } = PC;
+// put the icons into the HTML above (${copy}, ${play} ...)
+document.querySelectorAll("#main button, #main a").forEach((b) => {
+  b.innerHTML = b.innerHTML.replace(/\$\{(\w+)\}/g, (m, n) => icon(n === "join" ? "join" : n, 17));
 });
+PC.footer();
 
-function show(html, onBack, focus) {
-  back = onBack; busy = false;
-  main.innerHTML = (onBack ? `<button class="btn nav back" ${act(onBack)}>← Back</button>` : "") + html;
-  const first = (focus && main.querySelector(focus)) || main.querySelector(".nav:not(.back)") || main.querySelector(".nav");
-  if (first) first.focus();
+const TAB_VIEWS = ["create", "library", "multiplayer"];
+let view = "create", status = { mode: "claude", max_idea: 1000, public_url: "" };
+let lobby = PC.load("lobby", null);      // { code } : this device's lobby, kept for next time
+let draft = PC.load("draft", { idea: "", two: false });
+let building = null;                     // the running build, so Cancel can stop waiting for it
+
+// ---------- Switching views ----------
+function go(name, opts = {}) {
+  view = name;
+  for (const p of document.querySelectorAll("#main > .panel")) p.hidden = p.id !== "panel-" + name;
+  const isTab = TAB_VIEWS.includes(name);
+  document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", t.dataset.tab === name));
+  if (isTab) {
+    PC.keep("lastTab", name);
+    history.replaceState(null, "", "/" + location.search + "#" + name);
+  }
+  if (name === "library") renderLibrary();
+  if (name === "multiplayer") renderLobby();
+  if (opts.focus) $(opts.focus)?.focus();
+  else if (opts.fromKeys) $("tab-" + name)?.focus();
   window.scrollTo(0, 0);
 }
 
-// ---------- Saved in this browser ----------
-const recentList = () => JSON.parse(localStorage.getItem("recentGames") || "[]");
-const myRating = (id) => Number(localStorage.getItem("rated:" + id)) || 0;
-function voterId() {
-  let v = localStorage.getItem("voter");
-  if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("voter", v); }
-  return v;
-}
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest("[data-tab], [data-go]");
+  if (!tab) return;
+  e.preventDefault();
+  go(tab.dataset.tab || tab.dataset.go);
+});
+addEventListener("hashchange", () => { const h = location.hash.slice(1); if (TAB_VIEWS.includes(h) && h !== view) go(h); });
 
-// "Just now", "12 min ago", "Today, 3:42 PM", "Yesterday, 9:10 AM", "Monday, 4:05 PM", "Dec 14, 2026"
-function when(t) {
-  const d = new Date(t), now = new Date(), mins = Math.round((now - d) / 60000);
-  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const dayStart = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const days = Math.round((dayStart(now) - dayStart(d)) / 86400000);
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins} min ago`;
-  if (days === 0) return `Today, ${time}`;
-  if (days === 1) return `Yesterday, ${time}`;
-  if (days < 7) return `${d.toLocaleDateString([], { weekday: "long" })}, ${time}`;
-  return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
-}
-
-const starsText = (g) => g.rating ? `<span class="stars">★ ${g.rating}</span> (${g.votes})` : "No ratings yet";
-const playsText = (g) => `${g.plays} play${g.plays === 1 ? "" : "s"}`;
-const tag = (g) => g.players === 2 ? `<span class="tag">2 players</span>` : "";
-
-// ---------- Home ----------
-async function home() {
-  show(`<h1>What do you want to play?</h1>
-    <p class="lead">Describe any game in your own words. It's ready in about a minute.</p>
-    <button class="btn primary big nav" ${act(create)}>＋ Make a new game</button>
-    <div class="tiles">
-      <button class="tile nav" ${act(topGames)}><div class="dot" style="background:#ffb020">★</div><b>Top games</b><span>Saved by players, most played first</span></button>
-      <button class="tile nav" ${act(recent)}><div class="dot" style="background:#12a594">↺</div><b>Recent games</b><span>${recentList().length} game${recentList().length === 1 ? "" : "s"} you played</span></button>
-      <button class="tile nav" ${act(joinLobby)}><div class="dot" style="background:#6c63ff">⇄</div><b>Join lobby</b><span>Play with a friend's code</span></button>
-    </div>
-    <div id="popular"></div>`, null);
-  try {
-    const top = await fetch("/games/top").then((r) => r.json());
-    if (top.length && $("popular")) {
-      $("popular").innerHTML = `<h2>Popular right now</h2><div class="cards">${top.slice(0, 6).map((g) =>
-        `<button class="card nav" ${act(() => gamePage(g.id, home))}><b>${esc(g.title)}</b>
-          <div class="meta">${starsText(g)} · ${playsText(g)} ${tag(g)}</div></button>`).join("")}</div>`;
-    }
-  } catch (e) {}
-}
-
-// ---------- Top games: most played first ----------
-async function topGames() {
-  show(`<h1>Top games</h1><p class="lead">Games players saved. Most played first.</p><div class="rows" id="list"><div class="empty">Loading…</div></div>`, home);
-  const games = await fetch("/games/top").then((r) => r.json()).catch(() => []);
-  $("list").innerHTML = games.length ? games.map((g, i) => `
-    <button class="row nav" ${act(() => gamePage(g.id, topGames))}>
-      <span class="rank ${i < 3 ? "gold" : ""}">${i + 1}</span>
-      <span class="name"><b>${esc(g.title)}</b><span class="meta">${starsText(g)} · ${playsText(g)} ${tag(g)}</span></span>
-    </button>`).join("")
-    : `<div class="empty">No saved games yet. Play a game and press <b>Save</b> when it ends to put it here.</div>`;
-  main.querySelector(".row")?.focus();
-}
-
-// ---------- Recent games: newest first, with the date ----------
-async function recent() {
-  show(`<h1>Recent games</h1><p class="lead">Games you played on this device.</p><div class="rows" id="list"></div>`, home);
-  const list = recentList();
-  let live = {};
-  try {
-    const games = await fetch("/games?ids=" + list.map((g) => g.id).join(",")).then((r) => r.json());
-    games.forEach((g) => (live[g.id] = g));
-  } catch (e) {}
-  const rows = list.filter((g) => live[g.id]);   // skip games that were deleted
-  $("list").innerHTML = rows.length ? rows.map((r) => {
-    const g = live[r.id];
-    return `<button class="row nav" ${act(() => gamePage(g.id, recent))}>
-      <span class="name"><b>${esc(g.title)}</b><span class="meta">${starsText(g)} · ${playsText(g)} ${tag(g)}</span></span>
-      <span class="when">${when(r.at)}</span></button>`;
-  }).join("") : `<div class="empty">Nothing yet. Games you play show up here, and stay here even after you close the page.</div>`;
-  main.querySelector(".row")?.focus();
-}
-
-// ---------- One game ----------
-async function gamePage(id, onBack) {
-  let g;
-  try { g = (await fetch("/games?ids=" + id).then((r) => r.json()))[0]; } catch (e) {}
-  if (!g) return notice("That game isn't here anymore.", null);
-  const mine = myRating(id);
-  show(`<h1>${esc(g.title)}</h1>
-    <div class="stats">
-      <div class="stat"><small>Players</small><b>${g.players}</b></div>
-      <div class="stat"><small>Plays</small><b>${g.plays}</b></div>
-      <div class="stat" id="rating"><small>Rating</small><b>${g.rating ? "★ " + g.rating : "—"}</b> <small>${g.votes} vote${g.votes === 1 ? "" : "s"}</small></div>
-      <div class="stat"><small>Best score</small><b>${g.best != null ? Math.round(g.best) : "—"}</b></div>
-    </div>
-    <div class="actions">
-      <button class="btn primary big nav" ${act(() => play(g))}>▶ Play</button>
-      <button class="btn nav" ${act(() => changeGame(g, () => gamePage(id, onBack)))}>✎ Change this game</button>
-      ${g.top ? "" : `<button class="btn nav" id="save" ${act(() => saveGame(g))}>★ Save to Top games</button>`}
-    </div>
-    ${g.players === 2 ? `<p class="hint" style="margin-top:14px">2 players: you get a lobby code to send a friend. Player 2 can also play on this keyboard with W A S D.</p>` : ""}
-    <div class="rate"><span style="font-weight:700;margin-right:8px">Rate it:</span>
-      ${[1, 2, 3, 4, 5].map((n) => `<button class="nav star ${n <= mine ? "on" : ""}" ${act(() => rateGame(g, n))}>★</button>`).join("")}
-      <span class="hint" id="rated" style="margin-left:8px">${mine ? "You gave it " + mine : ""}</span></div>`, onBack);
-}
-
-async function play(g) {
-  if (g.players !== 2) return (location.href = "/play/" + g.id);
-  try { location.href = (await post("/room", { id: g.id })).play; }
-  catch (e) { notice("Couldn't make a lobby. Is the arcade still running?", null); }
-}
-
-function saveGame(g) {
-  post("/publish", { id: g.id }).catch(() => {});
-  const b = $("save");
-  if (b) { b.textContent = "✓ In Top games"; b.disabled = true; }
-}
-
-async function rateGame(g, n) {
-  localStorage.setItem("rated:" + g.id, n);
-  document.querySelectorAll(".star").forEach((s, i) => s.classList.toggle("on", i < n));
-  $("rated").textContent = "You gave it " + n;
-  try {
-    const r = await post("/rate", { id: g.id, stars: n, voter: voterId() });
-    if ($("rating")) $("rating").innerHTML = `<small>Rating</small><b>★ ${r.rating}</b> <small>${r.votes} vote${r.votes === 1 ? "" : "s"}</small>`;
-  } catch (e) {}
-}
-
-// ---------- Typing screens ----------
-let players = 1;
-function create() {
-  players = 1;
-  show(`<h1>Make a new game</h1>
-    <div class="box">
-      <textarea id="box" maxlength="${status.max_idea}" placeholder="e.g. a penguin on a skateboard dodging snowballs, and every 10 seconds it gets faster"></textarea>
-      <div class="actions">
-        <button class="btn nav" id="p1" ${act(() => setPlayers(1))}>1 player</button>
-        <button class="btn nav" id="p2" ${act(() => setPlayers(2))}>2 players</button>
-        <span class="hint" id="phint"></span>
-      </div>
-      <div class="actions"><button class="btn primary big nav" ${act(submitIdea)}>Make it ▶</button>
-        <span class="hint">Enter = make it</span></div>
-      <div class="error" id="err"></div>
-    </div>`, home, "#box");
-  setPlayers(1);
-  $("box").focus();
-}
-
-function setPlayers(n) {
-  players = n;
-  $("p1").classList.toggle("on", n === 1);
-  $("p2").classList.toggle("on", n === 2);
-  $("phint").textContent = n === 2 ? "You'll get a lobby code so a friend can join from anywhere" : "";
-}
-
-function submitIdea() {
-  const text = $("box").value.trim();
-  if (!text) { $("err").textContent = "Type your idea first."; return $("box").focus(); }
-  build("/generate", { idea: text, players }, text);
-}
-
-function changeGame(g, onBack) {
-  show(`<h1>Change ${esc(g.title)}</h1>
-    <div class="box">
-      <textarea id="box" maxlength="1000" placeholder="e.g. add a boss at the end, make it harder, make the player a cat"></textarea>
-      <div class="actions"><button class="btn primary big nav" ${act(() => {
-        const text = $("box").value.trim();
-        if (!text) { $("err").textContent = "Type what should change."; return; }
-        build("/remix", { id: g.id, change: text }, "Change: " + text);
-      })}>Change it ▶</button><span class="hint">The old version stays. The new one gets its own name.</span></div>
-      <div class="error" id="err"></div>
-    </div>`, onBack, "#box");
-}
-
-function joinLobby() {
-  show(`<h1>Join lobby</h1><p class="lead">Type the 4-letter code your friend sees on their screen.</p>
-    <div class="box">
-      <input class="code" id="code" maxlength="4" autocomplete="off" spellcheck="false" placeholder="ABCD">
-      <div class="actions"><button class="btn primary big nav" ${act(join)}>Join ▶</button></div>
-      <div class="error" id="err"></div>
-    </div>`, home, "#code");
-}
-
-async function join() {
-  const c = $("code").value.trim().toUpperCase();
-  if (c.length !== 4) { $("err").textContent = "The code has 4 letters."; return; }
-  try {
-    const r = await fetch("/room/" + c);
-    const d = await r.json();
-    if (!r.ok) { $("err").textContent = d.error; return; }
-    location.href = `/play/${d.game}?room=${c}`;
-  } catch (e) { $("err").textContent = "Couldn't reach the arcade. Check your internet."; }
-}
-
-// ---------- Building ----------
-async function build(path, body, label) {
-  show(`<div class="loading"><h1>Making your game…</h1><p class="lead">"${esc(label)}"</p>
-    <div class="bar"><div id="fill"></div></div><p class="hint" id="clock">Usually 30 to 90 seconds</p></div>`, null);
-  busy = true;
-  const t0 = Date.now();
-  const tick = setInterval(() => {
-    const s = (Date.now() - t0) / 1000;
-    if (!$("fill")) return clearInterval(tick);
-    $("fill").style.width = Math.min(95, 100 * (1 - Math.exp(-s / 40))) + "%";   // never quite full until it's done
-    $("clock").textContent = `${Math.floor(s)} seconds · usually 30 to 90`;
-  }, 500);
-  try {
-    const d = await post(path, body);
-    clearInterval(tick);
-    if (d.notice) notice(d.notice, d.play);
-    else location.href = d.play;
-  } catch (e) {
-    clearInterval(tick);
-    notice("Lost connection while making the game.", "/play/fallback");
-  }
-}
-
-// Tell the player why they aren't getting a new game, instead of silently loading another one
-function notice(why, playUrl) {
-  show(`<h1>That didn't work this time</h1><div class="box"><p class="lead" style="margin:0">${esc(why)}</p>
-    <div class="actions">
-      ${playUrl ? `<button class="btn primary nav" ${act(() => (location.href = playUrl))}>${playUrl.includes("fallback") ? "Play Star Dodge instead" : "Play the last version"}</button>` : ""}
-      <button class="btn nav" ${act(home)}>Back to the menu</button></div></div>`, null);
-}
-
-// ---------- Keyboard / joystick / controller: move between "nav" things ----------
-function moveFocus(dx, dy) {
-  const items = [...document.querySelectorAll(".nav")].filter((el) => el.offsetParent && !el.disabled);
-  const cur = document.activeElement;
-  if (!items.includes(cur)) return items[0]?.focus();
-  const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-  let best = null, bestScore = Infinity;
-  for (const el of items) {
-    if (el === cur) continue;
-    const b = el.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;
-    const along = (bx - ax) * dx + (by - ay) * dy;               // how far in the direction we want
-    const across = Math.abs((bx - ax) * dy) + Math.abs((by - ay) * dx);   // how far off to the side
-    if (along <= 1) continue;
-    const score = along + across * 2;
-    if (score < bestScore) { bestScore = score; best = el; }
-  }
-  if (best) { best.focus(); best.scrollIntoView({ block: "nearest" }); }
-}
-
-window.addEventListener("keydown", (e) => {
-  if (busy) return;
-  const typing = ["TEXTAREA", "INPUT"].includes(document.activeElement.tagName);
-  if (e.key === "Escape") { e.preventDefault(); if (back) back(); return; }
-  if (typing) {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); main.querySelector(".btn.primary")?.click(); }
-    if (e.key === "ArrowDown" && document.activeElement.tagName === "INPUT") { e.preventDefault(); moveFocus(0, 1); }
-    return;   // every other key types into the box
-  }
-  const dir = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
-  if (dir) { e.preventDefault(); moveFocus(...dir); }
-  else if ((e.key === " " || e.key === "Enter") && !e.repeat) {
-    e.preventDefault();   // our own click, so controllers and the joystick work too
-    document.activeElement?.closest?.(".nav")?.click();
-  }
+PC.keyboard({
+  onTab: (name) => { if (view !== "build") go(name, { fromKeys: true }); },
+  onEscape: () => {
+    if (view === "build") return cancelBuild();
+    if (view === "change") return go("library");
+    if (view === "notice") return go("create");
+    document.activeElement?.blur?.();
+  },
 });
 
-$("logo").onclick = () => !busy && home();
+// ---------- This device's lobby code (made once, reused until it expires) ----------
+async function ensureLobby() {
+  if (lobby?.code) {
+    try { if ((await fetch("/room/" + lobby.code)).ok) return lobby.code; } catch (e) { return lobby.code; }
+  }
+  const d = await post("/room", {});
+  lobby = { code: d.code };
+  PC.keep("lobby", lobby);
+  return lobby.code;
+}
+const bigCode = (c) => `${c.slice(0, 3)}<i>-</i>${c.slice(3)}`;
+async function copyInvite(btn) {
+  const code = await ensureLobby();
+  const ok = await PC.copyText(PC.inviteLink(code, status.public_url));
+  if (ok) { PC.copiedFeedback(btn); PC.toast("Invite link copied. Send it to your friend."); }
+  else PC.toast("Copy didn't work here. Read out the code instead: " + PC.showCode(code), false);
+}
+
+// ======================= Create =======================
+const idea = $("idea"), twoP = $("twoP");
+idea.value = draft.idea || "";
+function saveDraft() { draft = { idea: idea.value, two: twoP.getAttribute("aria-checked") === "true" }; PC.keep("draft", draft); }
+function countChars() { $("count").textContent = `${idea.value.length} / ${idea.maxLength}`; }
+idea.addEventListener("input", () => { saveDraft(); countChars(); $("createErr").textContent = ""; });
+idea.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("buildBtn").click(); } });
+countChars();
+
+async function setTwo(on) {
+  twoP.setAttribute("aria-checked", on);
+  saveDraft();
+  $("badge").hidden = !on;
+  if (!on) return;
+  $("badgeCode").textContent = "......";
+  try { $("badgeCode").textContent = PC.showCode(await ensureLobby()); }
+  catch (e) { $("badgeCode").textContent = "offline"; }
+}
+twoP.onclick = () => setTwo(twoP.getAttribute("aria-checked") !== "true");
+$("badgeCopy").onclick = () => copyInvite($("badgeCopy"));
+setTwo(!!draft.two);
+
+$("buildBtn").onclick = async () => {
+  const text = idea.value.trim();
+  if (!text) { $("createErr").textContent = "Type your game idea first."; return idea.focus(); }
+  const two = twoP.getAttribute("aria-checked") === "true";
+  let room = null;
+  if (two) { try { room = await ensureLobby(); } catch (e) {} }
+  build("/generate", { idea: text, players: two ? 2 : 1, room }, text, "create", room);
+};
+
+// ======================= Building =======================
+function build(path, body, label, backTo, room) {
+  go("build", { focus: "cancelBuild" });
+  $("buildIdea").textContent = `"${label}"`;
+  const steps = [["Sending your idea", 0], ["Writing the game code", 4], ["Checking it for errors", 55], ["Opening your game", 101]];
+  const lobbyStep = room ? `<li class="done"><span class="mark">${icon("check", 12)}</span>Lobby code ${PC.showCode(room)} is ready for Player 2</li>` : "";
+  const t0 = Date.now(), ctrl = new AbortController();
+  function paint(p) {
+    $("fill").style.transform = `scaleX(${p / 100})`;
+    $("pct").textContent = `${Math.floor(p)}% complete`;
+    $("bar").setAttribute("aria-valuenow", Math.floor(p));
+    $("steps").innerHTML = lobbyStep + steps.map(([text, at], i) => {
+      const next = steps[i + 1] ? steps[i + 1][1] : 999;
+      const cls = p >= next ? "done" : p >= at ? "now" : "";
+      return `<li class="${cls}"><span class="mark">${cls === "done" ? icon("check", 12) : ""}</span>${text}${cls === "now" && i === 1 ? "..." : ""}</li>`;
+    }).join("");
+  }
+  // An estimate: the AI doesn't report its progress, so the bar slows down and never fills until it's done
+  const tick = setInterval(() => paint(Math.min(95, 100 * (1 - Math.exp(-(Date.now() - t0) / 40000)))), 500);
+  paint(0);
+  building = { ctrl, tick, backTo };
+  post(path, body, ctrl.signal).then((d) => {
+    clearInterval(tick); building = null;
+    if (d.notice) return notice(d.notice, d.play, backTo);
+    paint(100);
+    if (path === "/generate") { idea.value = ""; saveDraft(); }
+    location.href = d.play;
+  }).catch((e) => {
+    clearInterval(tick);
+    if (e.name === "AbortError") return;
+    building = null;
+    notice(e.message && !/fetch|network/i.test(e.message) ? e.message : "Lost the connection to the arcade while building.", "/play/fallback", backTo);
+  });
+}
+function cancelBuild() {
+  if (!building) return;
+  building.ctrl.abort(); clearInterval(building.tick);
+  const back = building.backTo; building = null;
+  go(back);
+  PC.toast("Stopped waiting. Your idea is still in the box.");
+}
+$("cancelBuild").onclick = cancelBuild;
+
+function notice(why, playUrl, backTo = "create") {
+  go("notice");
+  $("noticeText").textContent = why;
+  $("noticeActions").innerHTML =
+    (playUrl ? `<button class="btn btn-primary nav" id="nPlay">${icon("play", 17)}<span>${playUrl.includes("fallback") ? "Play Star Dodge Instead" : "Play the Last Version"}</span></button>` : "") +
+    `<button class="btn btn-ghost nav" id="nBack">Go Back</button>`;
+  if ($("nPlay")) $("nPlay").onclick = () => (location.href = playUrl);
+  $("nBack").onclick = () => go(backTo);
+  ($("nPlay") || $("nBack")).focus();
+}
+
+// ======================= My Library =======================
+const skeleton = (n) => Array.from({ length: n }, () =>
+  `<div class="skel-row"><div><div class="skel" style="height:16px;width:60%"></div><div class="skel" style="height:12px;width:40%"></div></div><div class="skel" style="height:36px"></div></div>`).join("");
+
+let libTimer = 0;
+async function renderLibrary() {
+  $("recentList").innerHTML = skeleton(3);
+  $("topList").innerHTML = skeleton(4);
+  const recent = PC.recentGames();
+  const [live, top] = await Promise.all([
+    recent.length ? fetch("/games?ids=" + recent.map((g) => g.id).join(",")).then((r) => r.json()).catch(() => []) : [],
+    fetch("/games/top").then((r) => r.json()).catch(() => null),
+  ]);
+  const byId = Object.fromEntries(live.map((g) => [g.id, g]));
+  const rows = recent.filter((r) => byId[r.id]);   // skip games that were deleted from the arcade
+  const drawRecent = () => {
+    $("recentList").innerHTML = rows.length ? rows.map((r) => {
+      const g = byId[r.id];
+      const w = PC.when(r.at);
+      return row(g, `Played ${/^(Just|Today|Yesterday|\d)/.test(w) ? w.replace(/^(Just|Today|Yesterday)/, (m) => m.toLowerCase()) : w} · ${PC.plural(r.count || 1, "play")}`, "Play");
+    }).join("") : `<p class="empty">No games yet. Games you play show up here with the date, and stay after you close the tab.</p>`;
+  };
+  drawRecent();
+  clearInterval(libTimer);
+  libTimer = setInterval(() => { if (view === "library") drawRecent(); else clearInterval(libTimer); }, 60000);   // keep "5 min ago" fresh
+  if (!top) $("topList").innerHTML = `<p class="empty">Can't reach the arcade right now.</p>`;
+  else $("topList").innerHTML = top.length ? top.map((g, i) =>
+    row(g, `${PC.plural(g.plays, "play")}${g.avg != null ? " · avg score " + PC.num(g.avg) : ""}`, "Play Again", i + 1)).join("")
+    : `<p class="empty">No saved games yet. When a game ends, press Save to Top Games to put it here.</p>`;
+}
+const games = {};
+function row(g, meta, playLabel, rank) {
+  games[g.id] = g;
+  return `<div class="row">${rank ? `<span class="rank">${rank}</span>` : "<span></span>"}
+    <div style="min-width:0"><div class="row-title"><span>${esc(g.title)}</span>${g.players === 2 ? `<span class="tag">2P</span>` : ""}</div>
+      <div class="row-meta">${meta}</div>
+      <div class="row-meta">${PC.stars(g.rating)}${g.rating ? `${g.rating} from ${PC.plural(g.votes, "rating")}` : "No ratings yet"}</div></div>
+    <div class="row-actions"><button class="btn-text nav" data-change="${g.id}" aria-label="Change ${esc(g.title)}">${icon("pencil", 15)}<span>Change</span></button>
+      <button class="btn btn-ghost btn-sm nav" data-play="${g.id}">${icon("play", 14)}<span>${playLabel}</span></button></div></div>`;
+}
+document.addEventListener("click", (e) => {
+  const p = e.target.closest("[data-play]"), c = e.target.closest("[data-change]");
+  if (p) play(games[p.dataset.play]);
+  if (c) changeGame(games[c.dataset.change]);
+});
+
+// 2-player games open in your lobby, with the same code your friend already has
+async function play(g) {
+  if (g.players !== 2) return (location.href = "/play/" + g.id);
+  try {
+    const code = await ensureLobby();
+    location.href = (await post("/room", { id: g.id, code })).play;
+  } catch (e) { PC.toast(e.message || "Couldn't open a lobby. Is the arcade still running?", false); }
+}
+
+let changing = null;
+function changeGame(g) {
+  changing = g;
+  $("changeTitle").textContent = "Change " + g.title;
+  $("changeErr").textContent = "";
+  go("change", { focus: "changeText" });
+}
+$("changeCancel").onclick = () => go("library");
+$("changeText").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("changeBtn").click(); } });
+$("changeBtn").onclick = () => {
+  const text = $("changeText").value.trim();
+  if (!text) { $("changeErr").textContent = "Type what should change."; return $("changeText").focus(); }
+  build("/remix", { id: changing.id, change: text }, "Change: " + text, "library");
+};
+
+// ======================= Multiplayer =======================
+let pickId = PC.load("lobbyGame", null), pollTimer = 0;
+async function renderLobby() {
+  try { $("mpCode").innerHTML = bigCode(await ensureLobby()); }
+  catch (e) { $("mpCode").textContent = "Offline"; }
+  // your 2-player games: from Recent Games and Top Games
+  const ids = PC.recentGames().map((g) => g.id);
+  const [mine, top] = await Promise.all([
+    ids.length ? fetch("/games?ids=" + ids.join(",")).then((r) => r.json()).catch(() => []) : [],
+    fetch("/games/top").then((r) => r.json()).catch(() => []),
+  ]);
+  const seen = new Set(), list = [];
+  for (const g of [...ids.map((id) => mine.find((m) => m.id === id)).filter(Boolean), ...top]) {
+    if (g.players === 2 && !seen.has(g.id)) { seen.add(g.id); list.push(g); games[g.id] = g; }
+  }
+  if (!list.some((g) => g.id === pickId)) pickId = list[0]?.id || null;
+  $("picks").innerHTML = list.length
+    ? `<h3>Game for this lobby</h3>` + list.slice(0, 5).map((g) => `<button class="pick nav" data-pick="${g.id}" aria-pressed="${g.id === pickId}">
+        <b>${esc(g.title)}</b><span>${esc(g.idea || PC.plural(g.plays, "play"))}</span></button>`).join("")
+    : `<h3>Game for this lobby</h3><p class="tip">You have no 2-player games yet. Make one first: turn on 2-Player in Create.</p>`;
+  $("startLobby").innerHTML = list.length ? `${icon("play", 17)}<span>Start Lobby Game</span>` : `${icon("create", 17)}<span>Make a 2-Player Game</span>`;
+  pollLobby();
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pick]");
+  if (!b) return;
+  pickId = b.dataset.pick; PC.keep("lobbyGame", pickId);
+  document.querySelectorAll("[data-pick]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+});
+$("startLobby").onclick = () => {
+  if (!pickId) { setTwo(true); return go("create", { focus: "idea" }); }
+  play(games[pickId]);
+};
+$("copyInvite").onclick = () => copyInvite($("copyInvite"));
+$("newCode").onclick = async () => {
+  try {
+    const d = await post("/room", { old: lobby?.code });
+    lobby = { code: d.code }; PC.keep("lobby", lobby);
+    $("mpCode").innerHTML = bigCode(d.code);
+    if (twoP.getAttribute("aria-checked") === "true") $("badgeCode").textContent = PC.showCode(d.code);
+    PC.toast("New lobby code ready. The old one no longer works.");
+  } catch (e) { PC.toast("Can't reach the arcade right now.", false); }
+};
+
+// Is player 2 here yet? Ask every 2 seconds while this tab is open.
+async function pollLobby() {
+  clearTimeout(pollTimer);
+  if (view !== "multiplayer" || !lobby?.code) return;
+  try {
+    const r = await fetch("/room/" + lobby.code);
+    if (r.status === 404) { lobby = null; return renderLobby(); }   // the arcade restarted: make a new code
+    const d = await r.json();
+    const here = d.guest_online || d.guest_waiting;
+    $("mpState").innerHTML = `<span class="dot ${here ? "ok" : ""}"></span><div>${here
+      ? "Player 2 is in your lobby<small>Start the game. It opens for them by itself.</small>"
+      : "Waiting for Player 2 to join<small>They open the link, or press Join Lobby and type the code.</small>"}</div>`;
+  } catch (e) {}
+  pollTimer = setTimeout(pollLobby, 2000);
+}
+
+// Joining from this tab
+PC.codeInput($("mpJoin"), (code) => { $("mpErr").textContent = code.length === 6 ? "" : "That paste had no 6-digit code."; if (code.length === 6) { PC.toast("Code pasted"); $("mpJoinBtn").focus(); } });
+$("mpJoin").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("mpJoinBtn").click(); } });
+$("mpJoinBtn").onclick = () => {
+  const code = PC.digits($("mpJoin").value);
+  if (code.length !== 6) { $("mpErr").textContent = "A lobby code has 6 digits."; return $("mpJoin").focus(); }
+  if (code === lobby?.code) { $("mpErr").textContent = "That's your own lobby. Send this code to your friend."; return; }
+  $("mpErr").textContent = "";
+  PC.join(code, (msg) => ($("mpErr").textContent = msg));
+};
+
+// Waiting in a friend's lobby until they start a game
+let waitTimer = 0;
+function waitFor(code) {
+  $("joinBox").hidden = true; $("waitBox").hidden = false;
+  $("waitCode").textContent = PC.showCode(code);
+  $("leaveWait").focus();
+  const check = async () => {
+    try {
+      const r = await fetch(`/room/${code}?as=guest`);
+      if (r.status === 404) { $("waitText").textContent = "That lobby closed. Ask your friend for a new code."; return; }
+      const d = await r.json();
+      if (d.game) return (location.href = `/play/${d.game}?room=${code}`);
+    } catch (e) {}
+    waitTimer = setTimeout(check, 2000);
+  };
+  check();
+}
+$("leaveWait").onclick = () => {
+  clearTimeout(waitTimer);
+  $("joinBox").hidden = false; $("waitBox").hidden = true;
+  history.replaceState(null, "", "/#multiplayer");
+  $("mpJoin").focus();
+};
+
+// ======================= Start =======================
 fetch("/status").then((r) => r.json()).then((d) => {
   status = d;
-  const ok = d.mode !== "mock";
-  $("status").className = "pill" + (ok ? "" : " warn");
-  $("status").innerHTML = (ok ? "<b>●</b> Ready" : "<b>●</b> No AI key: backup game only") +
-    (d.public_url ? ` · friends join at <b>${esc(d.public_url.replace("https://", ""))}</b>` : "");
+  idea.maxLength = d.max_idea || 1000; countChars();
+  $("mockNote").hidden = d.mode !== "mock";
 }).catch(() => {});
-home();
+
+const q = new URLSearchParams(location.search);
+const hashTab = location.hash.slice(1);
+if (q.get("join")) {                     // opened a friend's invite link
+  const code = PC.digits(q.get("join"));
+  go("multiplayer");
+  $("mpJoin").value = PC.showCode(code);
+  PC.join(code, (msg) => ($("mpErr").textContent = msg));
+} else if (q.get("wait")) {
+  go("multiplayer");
+  waitFor(PC.digits(q.get("wait")));
+} else {
+  go(TAB_VIEWS.includes(hashTab) ? hashTab : PC.load("lastTab", "create"));
+  if (view === "create" && draft.idea) idea.setSelectionRange(idea.value.length, idea.value.length);
+}
 </script>
 </body>
 </html>

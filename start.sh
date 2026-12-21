@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starts Wishplay on the Raspberry Pi: the Python server, then Chromium full screen.
+# Starts PLAYCRAFT on the Raspberry Pi: the Python server, then Chromium full screen.
 # Used by the Pi's autostart, but you can also run it by hand: ./start.sh
 # If cloudflared is installed (see README), the arcade also goes online for friends anywhere.
 

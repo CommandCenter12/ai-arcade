@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy | PLAYCRAFT</title>
+<meta name="description" content="What PLAYCRAFT keeps, where, and why.">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<style>
+  .doc { max-width: 720px; margin: 0 auto; padding: 36px; }
+  .doc h1 { margin-bottom: 4px; } .doc .date { color: var(--muted); margin-bottom: 24px; }
+  .doc h2 { font-size: 19px; margin: 26px 0 8px; }
+  .doc p, .doc li { font-size: 17px; line-height: 1.65; } .doc p { margin: 0 0 10px; }
+  .doc ul { padding-left: 22px; margin: 0 0 10px; }
+  @media (max-width: 820px) { .doc { padding: 22px; } }
+</style>
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<script src="/ui.js"></script>
+<script>PC.topbar(null);</script>
+<main class="main"><article class="doc card">
+<h1>Privacy Policy</h1>
+<p class="date">Last updated December 21, 2026</p>
+<p>PLAYCRAFT has no accounts, no ads, no analytics and no cookies. Here is everything it keeps, and where.</p>
+<h2>Kept on the arcade computer</h2>
+<ul>
+  <li>Game ideas you type, change requests, and the games the AI writes from them.</li>
+  <li>For each game: how many times it was played, its best and average score, and whether it was saved to Top Games.</li>
+  <li>Star ratings, linked to a random ID made by your browser (not your name or email), so each device gets one vote per game.</li>
+  <li>Your internet address, in memory only, to count the hourly game limit. It is forgotten when the arcade restarts.</li>
+</ul>
+<h2>Kept in your browser only</h2>
+<ul>
+  <li>Recent Games with the date and how many times you played, your star ratings, your lobby code, the idea you were typing, and the tab you were on.</li>
+  <li>You can delete all of it by clearing this site's data in your browser settings.</li>
+</ul>
+<h2>Shared with other services</h2>
+<ul>
+  <li>To write a game, your idea is sent to the AI service the arcade uses (Anthropic's Claude API, or the owner's own Open-Verse service). Their own privacy policies apply to that request.</li>
+  <li>When the arcade is online, visits pass through Cloudflare, which carries the connection between your device and the arcade.</li>
+  <li>In a 2-player lobby, the arcade passes your key presses and the game picture between the two players. Nothing is recorded.</li>
+</ul>
+<h2>Children</h2>
+<p>PLAYCRAFT asks for no names, ages, emails or photos. Please don't type personal details into game ideas.</p>
+<h2>Questions</h2>
+<p>Ask the person who shared the PLAYCRAFT link with you. They run the arcade and can delete games on request.</p>
+</article></main>
+<footer class="footer" id="footer"></footer>
+<script>PC.footer(); PC.keyboard({ onTab: (name) => (location.href = "/#" + name) });</script>
+</body>
+</html>

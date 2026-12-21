@@ -1,4 +1,4 @@
-# Wishplay (AI Arcade Generator) — project context
+# PLAYCRAFT (AI Arcade Generator): project context
 
 Aqeel is building this with a student he mentors. A Raspberry Pi arcade box: the player types a game idea,
 an AI writes a one-file HTML5 canvas game, and the box (or any browser, online too) plays it full screen.
@@ -18,18 +18,27 @@ Explain things simply, no jargon. Push back on decisions that look wrong.
     relays; the guest draws `arcade.state` and sends its keys, which become `arcade.keys(2)` on the host.
   - Limits: `GAMES_PER_HOUR_EACH` per player (CF-Connecting-IP), `GAMES_PER_DAY_TOTAL`; `AI_AT_ONCE` semaphore.
   - `quick_check()` also rejects WebSocket/XMLHttpRequest, and 2P games without `arcade.sendState`.
-- `web/index.html`: menu, named **Wishplay** (the student asked for a new name; `NAME` + `<title>` + logo text).
-  Simple light theme (cream background, coral accent, rounded). Home: Make a new game / Top games / Recent games /
-  Join lobby + "Popular right now". Every pickable thing has class `nav`; arrows do spatial focus movement,
-  Space/Enter clicks, Esc = back; mouse works. Recent games = localStorage `recentGames` [{id,title,players,at}],
-  written by arcade.js on each game load; dates shown relative ("Today, 3:42 PM", "Yesterday"...).
-  The student disliked the earlier dark military (Call of Duty-like) theme: keep it simple and friendly.
-- `web/arcade.js`: injected into every game: keys API, records Recent games, game-over card (save to Top games with T,
-  rate 1-5 stars with keys 1-5 or clicks), Menu/Save buttons, lobby code bar, online connection, touch d-pad on phones.
-  Host's `arcade.keys(2)` = local W A S D OR the online friend, so 2 players on one keyboard still works in a lobby.
-- 2-player games always open in a lobby (`play_url()` makes a room code). Ratings: POST `/rate {id, stars, voter}`,
-  one vote per browser (`voter` random id in localStorage), stored in `ratings` in the game's json; summaries carry
-  `rating` (average) + `votes`. Top games = saved games (`top`), sorted by plays, most first.
+- Named **PLAYCRAFT** (Dec 21: student's own design brief, after disliking "AI Arcade", the dark military theme and
+  then "Wishplay"). Design rules from that brief, keep them: warm off-white #FAF9F6, white cards with 1px #E5E7EB
+  borders, amber #F59E0B = primary actions ONLY, blue (#3B82F6 / #2563EB) = joining a lobby ONLY, navy #0F172A text,
+  warm-tinted shadows, crisp 8-10px corners, Figtree font (bundled in web/fonts, no Inter/Geist/Space Grotesk),
+  SVG line icons, NO emojis, no gradients/glass/neon/bouncy hover, no em dashes in UI text, labels on one line,
+  visible focus rings, skeleton loaders. Tokens live in `web/style.css`.
+- `web/index.html`: three tabs (Create / My Library / Multiplayer) + Change, Building and Notice views. Keys 1-3 switch
+  tabs; every pickable thing has class `nav` (arrows = spatial focus, Space/Enter clicks, `ui.js`). Restores tab
+  (`lastTab`), typed idea + 2-Player switch (`draft`), lobby code (`lobby`). `?join=CODE` = invite link (auto-joins),
+  `?wait=CODE` = waiting in a friend's lobby before their game exists (polls `/room/CODE?as=guest`).
+- `web/play.html`: `/play/<id>` (no `embed`) is this page with `window.PLAY` injected; the game itself loads in an
+  iframe from `/play/<id>?embed=1` (plays are counted there). It reads `arcade.hud/players/paused` from the frame
+  every 200 ms. If the game navigates the frame away (e.g. `location.href='/'`), the whole page follows.
+- `web/arcade.js`: keys API, Recent Games (`recentGames` [{id,title,players,at,count}]), pause (wraps
+  requestAnimationFrame; Esc), `arcade.setScore/setLives` for the score bar (in GAME_RULES rule 5; older games don't
+  call it), Game Over card (rate 1-5, Save to Top Games = T, Play Again), online lobby. Host's `arcade.keys(2)` = local
+  W A S D OR the online friend. The host sends the score bar along with the state, so the guest sees it too.
+- Lobbies: 6-digit codes (`room_code()` keeps digits only, so "508 392" and pasted links work). POST `/room {}` makes
+  an empty lobby (the 2-Player switch does this before the game exists), `/room {id, code}` puts a game in it,
+  `/room {old}` drops one. `/generate` and `/repair` take `room` so the code stays the same. GET `/room/CODE` gives
+  game, players, guest_online, guest_waiting. Ratings: POST `/rate {id, stars, voter}`; `/score` keeps best + average.
 - `web/gamepad.js`: 2 controllers (Xbox/PS5 standard mapping) → P1 arrows/Space/Enter, P2 WASD/F/G, Y → T, View → Esc.
 - `web/watchdog.js`: only for `?check=1` games, never for guests. Crash/blank → `/repair` → else backup.
 - `Start Online.command`: downloads cloudflared once, starts a quick tunnel, writes `public_url.txt`
@@ -70,6 +79,11 @@ Explain things simply, no jargon. Push back on decisions that look wrong.
   local P2 keys, game over → save → Top Games, My games, host room + guest in a second browser (keys and state
   both ways), bad room code, remix, crash → repair, phone layout + touch buttons. Not yet run with a real key
   or through a real Cloudflare tunnel.
+
+- Dec 21 PLAYCRAFT rebuild tested with Playwright + fake AI (47 checks): tabs + keys, draft restore, 6-digit lobby
+  before the game exists, guest waiting then auto-joining, score bar + lives, pause freezes the game, Game Over rate +
+  save, library sorting/avg score, change, cancel build, crash repair keeping the page, paste invite link, phone layout.
+  Found and fixed: Enter in the idea box also clicked Cancel (ui.js now ignores keys already handled).
 
 ## Known issues / next steps
 0. ESP32 program written (`esp32/arcade_controls/arcade_controls.ino`): BLE HID keyboard using the ESP32 core's built-in

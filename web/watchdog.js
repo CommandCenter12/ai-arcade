@@ -14,11 +14,11 @@
     fetch("/repair", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: info.id, error: String(error).slice(0, 1500) }),
+      body: JSON.stringify({ id: info.id, error: String(error).slice(0, 1500), room: q.get("room") }),
     })
       .then((r) => r.json())
-      .then((d) => (location.href = d.play))
-      .catch(() => (location.href = "/play/fallback"));
+      .then((d) => (top.location.href = d.play))          // reload the whole game page (score bar + game)
+      .catch(() => (top.location.href = "/play/fallback"));
   }
 
   // 1. Any JavaScript error in the first 10 seconds counts as a crash

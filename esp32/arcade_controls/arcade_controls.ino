@@ -1,5 +1,5 @@
 // =====================================================================================
-//  Wishplay controls: turns 2 joysticks + 7 buttons into a Bluetooth keyboard.
+//  PLAYCRAFT controls: turns 2 joysticks + 7 buttons into a Bluetooth keyboard.
 //  Board: plain ESP32 ("ESP32 Dev Module" / WROOM-32 / DevKit V1). Wiring: see WIRING.md.
 //
 //  It sends the same keys as a real keyboard, so the arcade, the menu and every game work:
@@ -19,7 +19,7 @@
 #include <BLESecurity.h>
 
 // ---------------- Settings you can change ----------------
-const char* NAME = "Wishplay Controls";   // the name you see when pairing
+const char* NAME = "PLAYCRAFT Controls";   // the name you see when pairing
 #define SHOW_JOYSTICK_NUMBERS 0            // 1 = print the joystick numbers 3 times a second
 
 // If a joystick moves the wrong way, flip these (true / false) and upload again
@@ -98,7 +98,7 @@ void startBluetooth() {
 
   hid = new BLEHIDDevice(server);
   keyboard = hid->inputReport(1);
-  hid->manufacturer("Wishplay");
+  hid->manufacturer("PLAYCRAFT");
   hid->pnp(0x02, 0xe502, 0xa111, 0x0210);
   hid->hidInfo(0x00, 0x01);
 
@@ -209,7 +209,7 @@ void sendKeys() {
 void setup() {
   Serial.begin(115200);
   delay(300);
-  Serial.println("\nWishplay controls starting. Don't touch the joysticks for a second...");
+  Serial.println("\nPLAYCRAFT controls starting. Don't touch the joysticks for a second...");
   pinMode(LED, OUTPUT);
   for (Button& b : buttons) pinMode(b.pin, INPUT_PULLUP);
   analogReadResolution(12);   // numbers from 0 to 4095

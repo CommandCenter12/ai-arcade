@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLAYCRAFT</title>
+<meta name="description" content="Play this game on PLAYCRAFT, the arcade where you describe a game and play it in about a minute.">
+<meta name="theme-color" content="#FAF9F6">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PLAYCRAFT">
+<meta property="og:title" content="Play on PLAYCRAFT">
+<meta property="og:image" content="/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/style.css">
+<style>
+  /* The game page: score bar on top, the game in the middle, players and Quit underneath.
+     The game runs inside the frame (/play/<id>?embed=1) so this page never covers it. */
+  .main { padding-top: 16px; padding-bottom: 24px; display: grid; gap: 12px; grid-template-rows: auto 1fr auto; }
+  .hud { display: flex; align-items: center; gap: 28px; padding: 10px 16px; min-height: 64px; }
+  .hud-title { display: grid; min-width: 0; }
+  .hud-title b { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 30vw; }
+  .hud-title span { font-size: 14px; color: var(--muted); font-weight: 500; }
+  .stat small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .stat b { font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .lives { display: flex; gap: 4px; align-items: center; height: 24px; }
+  .lives i { width: 14px; height: 14px; border-radius: 50%; background: var(--amber); display: block; }
+  .spacer { flex: 1; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: var(--r-sm);
+    border: 1px solid var(--line); background: var(--bg); font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .chip b { font-family: var(--mono); font-size: 15px; letter-spacing: .05em; }
+  .chip:hover { background: var(--bg-sunk); }
+  .stage { position: relative; border-radius: var(--r); overflow: hidden; background: #0F172A; border: 1px solid var(--line);
+    min-height: 320px; height: calc(100svh - var(--header-h) - 64px - 52px - 70px); box-shadow: var(--shadow); }
+  .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  .foot { display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; padding: 6px 8px 6px 16px; font-size: 15px; color: var(--muted); font-weight: 500; min-height: 52px; }
+  .foot b { color: var(--text); font-weight: 600; }
+  .foot .sep { color: #D6D3D1; }
+  .foot .grow { margin-left: auto; }
+  .p2-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); margin-right: 6px; }
+  .p2-dot.ok { background: #22C55E; }
+  @media (max-width: 820px) {
+    .hud { gap: 16px; flex-wrap: wrap; } .hud-title b { max-width: 60vw; }
+    .stage { height: 62svh; }
+    .foot .hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar" id="topbar"></header>
+<script src="/ui.js"></script>
+<script>PC.topbar(null);</script>
+
+<main class="main">
+  <div class="hud card" role="region" aria-label="Score">
+    <div class="hud-title"><b id="gTitle"></b><span id="gSub"></span></div>
+    <div class="stat"><small>Score</small><b id="hScore">0</b></div>
+    <div class="stat"><small>High Score</small><b id="hBest">0</b></div>
+    <div class="stat" id="livesBox" hidden><small>Lives</small><div class="lives" id="hLives"></div></div>
+    <div class="spacer"></div>
+    <button class="chip nav" id="lobbyChip" type="button" hidden title="Copy invite link"></button>
+    <button class="btn btn-ghost btn-sm nav" id="pauseBtn" type="button"></button>
+  </div>
+  <div class="stage" id="stage"><iframe id="game" title="Game" allow="gamepad; fullscreen; autoplay"></iframe></div>
+  <div class="foot card">
+    <span><b>Player 1</b> Arrows, Space, Enter</span>
+    <span class="sep" id="p2sep" hidden>·</span><span id="p2" hidden></span>
+    <span class="sep hint">·</span><span class="hint"><kbd>Esc</kbd> pauses</span>
+    <button class="btn-text danger grow nav" id="quitBtn" type="button">${quit}<span>Quit Game</span></button>
+  </div>
+</main>
+<footer class="footer" id="footer"></footer>
+
+<script>
+/*PLAY*/
+const { $, icon, esc } = PC;
+const G = window.PLAY || { id: null, title: "Game", players: 1 };
+const q = new URLSearchParams(location.search);
+const room = q.get("room"), isHost = !!room && q.get("host") === "1", isGuest = !!room && !isHost;
+const frame = $("game");
+PC.footer();
+document.title = `${G.title} | PLAYCRAFT`;
+$("quitBtn").innerHTML = $("quitBtn").innerHTML.replace("${quit}", icon("quit", 17));
+$("gTitle").textContent = G.title;
+$("gSub").textContent = [G.players === 2 ? "2 players" : "1 player", G.plays ? PC.plural(G.plays, "play") : ""].filter(Boolean).join(" · ");
+
+// Load the game itself into the frame, and keep the keyboard on it
+frame.src = location.pathname + (location.search ? location.search + "&" : "?") + "embed=1";
+const focusGame = () => { try { frame.contentWindow.focus(); } catch (e) {} frame.focus(); };
+frame.addEventListener("load", () => {
+  // A game that leaves (for example location.href = '/') should take the whole page with it
+  try {
+    const u = new URL(frame.contentWindow.location.href);
+    if (!u.searchParams.has("embed")) return (location.href = u.href);
+  } catch (e) {}
+  focusGame();
+});
+$("stage").addEventListener("mousedown", focusGame);
+
+// ---------- Lobby ----------
+if (room) {
+  $("lobbyChip").hidden = false;
+  $("lobbyChip").innerHTML = `${icon("users", 16)}<span>Lobby</span><b>${PC.showCode(room)}</b>${icon("copy", 15)}`;
+  $("lobbyChip").onclick = async () => {
+    const ok = await PC.copyText(PC.inviteLink(room, G.public_url));
+    PC.toast(ok ? "Invite link copied. Send it to your friend." : "Read out the code instead: " + PC.showCode(room), ok);
+    focusGame();
+  };
+}
+
+// ---------- Pause / Quit ----------
+const arcade = () => { try { return frame.contentWindow.arcade; } catch (e) { return null; } };
+$("pauseBtn").onclick = () => { arcade()?.togglePause(); focusGame(); };
+$("quitBtn").onclick = () => (location.href = "/#library");
+PC.keyboard({ onEscape: focusGame, onTab: (name) => (location.href = "/#" + name) });
+
+// ---------- Keep the score bar up to date (the game tells arcade.js, we read it from there) ----------
+let last = "";
+setInterval(() => {
+  const a = arcade();
+  if (!a) return;
+  const h = a.hud, players = a.players, paused = a.paused;
+  const key = JSON.stringify([h, players, paused]);
+  if (key === last) return;
+  last = key;
+  $("hScore").textContent = h.score == null ? "0" : PC.num(h.score);
+  $("hBest").textContent = PC.num(Math.max(h.best ?? 0, h.score ?? 0, G.best ?? 0));
+  $("livesBox").hidden = h.lives == null;
+  if (h.lives != null) $("hLives").innerHTML = h.lives > 6 ? `<b style="font-size:20px">${PC.num(h.lives)}</b>` : "<i></i>".repeat(Math.max(0, h.lives));
+  $("pauseBtn").innerHTML = paused ? `${icon("play", 15)}<span>Resume</span>` : `${icon("pause", 15)}<span>Pause</span>`;
+  $("pauseBtn").hidden = isGuest;
+  if (G.players === 2 || room) {
+    $("p2").hidden = $("p2sep").hidden = false;
+    let text;
+    if (isGuest) text = players >= 2 ? `<b>You are Player 2</b> Arrows or W A S D` : `<span class="p2-dot"></span><b>Player 2</b> Waiting for the host`;
+    else if (room && players >= 2) text = `<span class="p2-dot ok"></span><b>Player 2</b> Connected`;
+    else if (room) text = `<span class="p2-dot"></span><b>Player 2</b> Waiting. Share code ${PC.showCode(room)}, or play here with W A S D`;
+    else text = `<b>Player 2</b> W A S D, F, G`;
+    $("p2").innerHTML = text;
+  }
+}, 200);
+</script>
+</body>
+</html>

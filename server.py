@@ -1,5 +1,5 @@
 """
-Wishplay (AI Arcade Generator) - the "brain" of the arcade.
+PLAYCRAFT (AI Arcade Generator) - the "brain" of the arcade.
 
 Run it:   python3 server.py          (uses your API key)
           python3 server.py --mock   (no key needed, always serves the backup game)
@@ -88,6 +88,8 @@ Hard rules:
    compare with last frame's value so holding the button doesn't repeat.
 4. Start with a title screen showing the game name and "Press SPACE to start" (player 1's a).
 5. Show the score (and lives or a timer if used) during play, big and readable from 1 metre away.
+   Also call arcade.setScore(score) every time the score changes, and arcade.setLives(lives) if the
+   game has lives, so the arcade's score bar above the game stays up to date.
 6. A round must end (win or lose) within about 30-120 seconds.
 7. When a round ends, call arcade.gameOver(score) exactly ONCE, then show an end screen with the
    result and final score:
@@ -309,10 +311,12 @@ def store(meta, html):
 
 
 def summary(meta):
-    out = {k: meta.get(k) for k in ("id", "title", "players", "plays", "best", "top", "created")}
+    out = {k: meta.get(k) for k in ("id", "title", "idea", "players", "plays", "best", "top", "created")}
+    out["idea"] = (out["idea"] or "")[:160]
     stars = list((meta.get("ratings") or {}).values())
     out["rating"] = round(sum(stars) / len(stars), 1) if stars else None
     out["votes"] = len(stars)
+    out["avg"] = round(meta["score_sum"] / meta["score_n"]) if meta.get("score_n") else None
     return out
 
 
@@ -355,7 +359,7 @@ def import_old_games():
 FALLBACK = "/play/fallback"
 
 
-def make_game(idea, players):
+def make_game(idea, players, room=None):
     if MOCK:
         return {"play": FALLBACK, "notice": "No API key found in api_key.txt, so only the backup game works."}
     meta = new_meta(idea, players, build_prompt(idea, players))
@@ -367,14 +371,14 @@ def make_game(idea, players):
     if problem:
         return {"play": FALLBACK, "notice": f"The AI's game was broken twice ({problem})."}
     store(meta, html)
-    return {"play": play_url(meta, check=True), "id": meta["id"], "title": meta["title"]}
+    return {"play": play_url(meta, check=True, room=room), "id": meta["id"], "title": meta["title"]}
 
 
-def play_url(meta, check=False):
-    """Where to play a game. 2-player games always start a lobby with a code a friend can join."""
+def play_url(meta, check=False, room=None):
+    """Where to play a game. 2-player games always open in a lobby with a code a friend can join."""
     url = f"/play/{meta['id']}?" + ("check=1&" if check else "")
     if meta["players"] == 2:
-        url += f"room={new_room(meta['id'])}&host=1&"
+        url += f"room={attach_room(room, meta['id'])}&host=1&"
     return url.rstrip("?&")
 
 
@@ -402,7 +406,7 @@ def remix_game(gid, change):
     return {"play": play_url(meta, check=True), "id": meta["id"], "title": meta["title"]}
 
 
-def repair_game(gid, error):
+def repair_game(gid, error, room=None):
     """A new game crashed in the browser. Ask the AI to fix it once, then give up."""
     if MOCK or (OPENVERSE and OPENVERSE_MAX_CHARS < 20000):
         return {"play": FALLBACK}   # Open-Verse: the game's code doesn't fit in its question limit
@@ -422,7 +426,7 @@ def repair_game(gid, error):
     if problem:
         return {"play": FALLBACK}
     store(meta, html)
-    return {"play": play_url(meta, check=True)}
+    return {"play": play_url(meta, check=True, room=room)}
 
 
 # Limits, so a stranger with your link can't spend all your AI credit
@@ -448,20 +452,50 @@ def over_limit(who):
 # ----------------------------------------------------------------------
 # Online 2-player rooms. The host's browser runs the game; the server just passes messages along.
 # ----------------------------------------------------------------------
-rooms = {}            # "ABCD" -> {"game": id, "host": WebSocket, "guest": WebSocket, "created": time}
+# "508392" -> {"game": id or None, "host": WebSocket, "guest": WebSocket, "created": time, "guest_seen": time}
+# A lobby can exist before its game does: the 2-player switch makes a code first, the game is added when it's built.
+rooms = {}
 rooms_lock = threading.Lock()
-ROOM_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"   # no I or O, they look like 1 and 0
 
 
-def new_room(gid):
+def room_code(text):
+    """Friends may type "508 392", "508-392" or paste a whole invite link: keep only the 6 digits."""
+    digits = re.sub(r"\D", "", str(text or ""))
+    return digits[-6:] if len(digits) >= 6 else digits
+
+
+def new_room(gid=None):
     with rooms_lock:
         for code in [c for c, r in rooms.items() if r["created"] < time.time() - 6 * 3600]:
             del rooms[code]   # forget rooms older than 6 hours
         while True:
-            code = "".join(secrets.choice(ROOM_LETTERS) for _ in range(4))
+            code = f"{secrets.randbelow(1_000_000):06d}"
             if code not in rooms:
-                rooms[code] = {"game": gid, "host": None, "guest": None, "created": time.time()}
+                rooms[code] = {"game": gid, "host": None, "guest": None, "created": time.time(), "guest_seen": 0}
                 return code
+
+
+def attach_room(code, gid):
+    """Put a game into an existing lobby (same code, so the friend doesn't need a new one), or make a new lobby."""
+    with rooms_lock:
+        room = rooms.get(room_code(code))
+        if room:
+            room["game"] = gid
+            return room_code(code)
+    return new_room(gid)
+
+
+def room_info(code, as_guest=False):
+    with rooms_lock:
+        room = rooms.get(code)
+        if not room:
+            return None
+        if as_guest:
+            room["guest_seen"] = time.time()
+        connected = sum(1 for r in ("host", "guest") if room[r] and room[r].open)
+        return {"code": code, "game": room["game"], "players": connected,
+                "guest_online": bool(room["guest"] and room["guest"].open),
+                "guest_waiting": room["guest_seen"] > time.time() - 6}
 
 
 class WebSocket:
@@ -616,32 +650,47 @@ class Handler(SimpleHTTPRequestHandler):
                 ids = set((q.get("ids") or [""])[0].split(",")) - {""}
                 return self.send_json(list_games(ids=ids))
             if path.startswith("/room/"):
-                with rooms_lock:
-                    room = rooms.get(path[6:].upper())
-                if not room:
-                    return self.send_json({"error": "No game with that code. Check the letters and try again."}, 404)
-                meta = load_meta(room["game"])
-                return self.send_json({"game": room["game"], "title": meta["title"]})
+                info = room_info(room_code(path[6:]), as_guest=q.get("as") == ["guest"])
+                if not info:
+                    return self.send_json({"error": "No lobby with that code. Check the 6 digits and try again."}, 404)
+                if info["game"]:
+                    meta = load_meta(info["game"])
+                    info.update(title=meta["title"], idea=meta["idea"][:160], players_needed=meta["players"])
+                return self.send_json(info)
             if path == "/ws":
-                code, role = (q.get("room") or [""])[0].upper(), (q.get("role") or [""])[0]
+                code, role = room_code((q.get("room") or [""])[0]), (q.get("role") or [""])[0]
                 return online_session(self, code, "host" if role == "host" else "guest")
             if path.startswith("/play/"):
                 return self.play(path[6:], q)
+            if path in ("/", "/index.html"):
+                # fill in this arcade's own address, so shared links show the preview picture
+                origin = public_url() or ("http://" + self.headers.get("Host", f"localhost:{PORT}"))
+                page = (HERE / "web" / "index.html").read_text(encoding="utf-8")
+                return self.send_text(page.replace("%ORIGIN%", origin))
         except KeyError:
             return self.send_json({"error": "No such game."}, 404)
         return super().do_GET()
 
     def play(self, gid, q):
+        """/play/<id> is the game page (score bar on top, the game below). The game itself loads inside it
+        from /play/<id>?embed=1, which is the AI's HTML with our helper scripts added."""
         is_guest = "room" in q and q.get("host") != ["1"]
         if gid == "fallback":
-            html, info = (HERE / "web" / "fallback.html").read_text(encoding="utf-8"), {"id": None, "players": 1}
+            meta = {"id": None, "title": "Star Dodge", "players": 1, "top": False, "plays": 0, "best": None}
+        else:
+            meta = load_meta(gid)
+        if "embed" not in q:
+            info = dict(summary(meta) if meta["id"] else meta, public_url=public_url())
+            page = (HERE / "web" / "play.html").read_text(encoding="utf-8")
+            return self.send_text(page.replace("/*PLAY*/", "window.PLAY = " + json.dumps(info).replace("<", "\\u003c") + ";"))
+        if gid == "fallback":
+            html = (HERE / "web" / "fallback.html").read_text(encoding="utf-8")
         else:
             html = game_file(gid, "html").read_text(encoding="utf-8")
-            meta = load_meta(gid)
             if not is_guest:
-                update_meta(gid, lambda m: m.update(plays=m["plays"] + 1))
-            info = {"id": gid, "title": meta["title"], "players": meta["players"], "top": meta["top"],
-                    "check": "check" in q, "public_url": public_url()}
+                meta = update_meta(gid, lambda m: m.update(plays=m["plays"] + 1))
+        info = {"id": meta["id"], "title": meta["title"], "players": meta["players"], "top": meta["top"],
+                "plays": meta["plays"], "best": meta["best"], "check": "check" in q, "public_url": public_url()}
         self.send_text(with_helpers(html, info))
 
     def do_POST(self):
@@ -660,7 +709,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if limit:
                     return self.send_json({"play": FALLBACK, "notice": limit})
                 print("Making game:", idea[:200], f"({p.get('players', 1)} player)")
-                result = make_game(idea, 2 if p.get("players") == 2 else 1)
+                result = make_game(idea, 2 if p.get("players") == 2 else 1, p.get("room"))
             elif path == "/remix":
                 limit = over_limit(self.who())
                 if limit:
@@ -669,7 +718,7 @@ class Handler(SimpleHTTPRequestHandler):
                 result = remix_game(str(p.get("id")), str(p.get("change", "")))
             elif path == "/repair":
                 print("Game crashed:", p.get("id"), str(p.get("error"))[:300])
-                result = repair_game(str(p.get("id")), str(p.get("error", "unknown error"))[:1500])
+                result = repair_game(str(p.get("id")), str(p.get("error", "unknown error"))[:1500], p.get("room"))
             elif path == "/publish":
                 meta = update_meta(str(p.get("id")), lambda m: m.update(top=True))
                 print("Saved to Top Games:", meta["title"])
@@ -684,12 +733,28 @@ class Handler(SimpleHTTPRequestHandler):
             elif path == "/score":
                 score = p.get("score")
                 if isinstance(score, (int, float)) and abs(score) < 1e12:
-                    update_meta(str(p.get("id")), lambda m: m.update(
-                        best=score if m["best"] is None else max(m["best"], score)))
-                result = {"ok": True}
+                    meta = update_meta(str(p.get("id")), lambda m: m.update(
+                        best=score if m["best"] is None else max(m["best"], score),
+                        score_sum=m.get("score_sum", 0) + score, score_n=m.get("score_n", 0) + 1))
+                    result = summary(meta)
+                else:
+                    result = {"ok": True}
             elif path == "/room":
-                meta = load_meta(str(p.get("id")))
-                result = {"code": new_room(meta["id"]), "play": play_url(meta)}
+                # {} = a new empty lobby; {"id"} = a lobby for that game; "code" = reuse that lobby; "old" = drop it
+                old = room_code(p.get("old"))
+                with rooms_lock:
+                    r = rooms.get(old)
+                    if r and not (r["host"] and r["host"].open) and not (r["guest"] and r["guest"].open):
+                        del rooms[old]
+                if p.get("id"):
+                    meta = load_meta(str(p.get("id")))
+                    if meta["players"] != 2:
+                        return self.send_json({"error": "That is a 1-player game. Pick a 2-player game for a lobby."}, 400)
+                    url = play_url(meta, room=p.get("code"))
+                    result = {"code": parse_qs(urlparse(url).query)["room"][0], "play": url}
+                else:
+                    code = room_code(p.get("code"))
+                    result = {"code": code if room_info(code) else new_room()}
             else:
                 return self.send_error(404)
         except KeyError:
@@ -704,7 +769,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     import_old_games()
-    print(f"Wishplay running at http://localhost:{PORT}  {'(MOCK MODE)' if MOCK else ''}")
+    print(f"PLAYCRAFT running at http://localhost:{PORT}  {'(MOCK MODE)' if MOCK else ''}")
     if public_url():
         print(f"Friends anywhere can play at {public_url()}")
     # "Threading" = each connection gets its own helper, so one player can't freeze the arcade for others
