@@ -63,6 +63,9 @@ if _env.exists():
             k, v = line.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip().strip('"'))
 OPENVERSE = os.environ.get("OPENVERSE_API_KEY", "").startswith("ova_")
+if os.environ.get("ANTHROPIC_API_KEY", "").startswith("sk-ant-") and not os.environ["ANTHROPIC_API_KEY"].startswith("sk-ant-api"):
+    print("WARNING: the key in api_key.txt doesn't start with sk-ant-api03-, so it's probably not an API key.\n"
+          "         Make one at console.anthropic.com -> API Keys, or games will fail with 'key isn't accepted'.")
 if not MOCK and not (OPENVERSE or os.environ.get("ANTHROPIC_API_KEY", "").startswith("sk-ant-")):
     print("No API key (sk-ant-... or ova_...) found in api_key.txt - running in MOCK mode (backup game only).")
     MOCK = True
@@ -208,8 +211,16 @@ def ask_claude(messages):
         with urllib.request.urlopen(req, timeout=400) as resp:   # big games can take a few minutes
             data = json.loads(resp.read())
     except urllib.error.HTTPError as e:
-        # show what the API actually said (bad key, no credit...)
-        raise RuntimeError(f"Claude HTTP {e.code}: {e.read()[:400].decode('utf-8', 'replace')}")
+        said = e.read()[:400].decode("utf-8", "replace")
+        print(f"Claude HTTP {e.code}: {said}")   # the full answer, for the Terminal
+        if e.code == 401:
+            raise RuntimeError("The AI key in api_key.txt isn't accepted. Make a new API key (it starts with "
+                               "sk-ant-api03-) at console.anthropic.com, put it in api_key.txt, and restart the arcade.")
+        if "credit balance" in said:
+            raise RuntimeError("The AI account is out of credit. Add some under Billing at console.anthropic.com.")
+        if e.code in (429, 529):
+            raise RuntimeError("The AI is busy right now. Wait a minute and try again.")
+        raise RuntimeError(f"The AI said no (error {e.code}). Check the Terminal window for details.")
     return "".join(part.get("text", "") for part in data["content"])
 
 
