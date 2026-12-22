@@ -38,5 +38,17 @@ if [ -n "$URL" ]; then
 else
   echo "Couldn't get a public address (see tunnel.log). The arcade still works on this computer."
 fi
-(sleep 3 && open "${URL:-http://localhost:8000}") &
+# Open the arcade on this Mac right away. Don't open the public link yet: Cloudflare needs up to a minute
+# before a new address works, and a browser that tries too early remembers "can't be reached" for a while.
+(sleep 3 && open http://localhost:8000) &
+if [ -n "$URL" ]; then
+  (for i in $(seq 1 45); do
+     if curl -s -o /dev/null -m 5 "$URL/status"; then
+       echo; echo "  Your link is ready! Friends can open:  $URL"; echo; exit
+     fi
+     sleep 2
+   done
+   echo; echo "  The link still isn't working after 90 seconds. Your Wi-Fi may block trycloudflare.com."
+   echo "  Try the link on a phone using mobile data. The arcade still works at http://localhost:8000"; echo) &
+fi
 python3 server.py
